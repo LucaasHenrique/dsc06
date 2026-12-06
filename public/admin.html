@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dsc06 · admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DotGothic16&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="dirbar">
+      <div class="dirbar__left">
+        <span class="dirbar__path">~/dsc06/admin</span>
+        <span class="dirbar__camera">upload</span>
+      </div>
+      <nav class="tabs">
+        <a class="tab" href="/">[ voltar_ao_arquivo ]</a>
+      </nav>
+    </header>
+
+    <main class="admin">
+      <div id="loginView" class="hidden">
+        <section class="panel">
+          <div class="panel__label">acesso administrativo</div>
+          <form id="loginForm" novalidate>
+            <label class="field">
+              <span>usuário</span>
+              <input type="text" id="username" autocomplete="username" required />
+            </label>
+            <label class="field">
+              <span>senha</span>
+              <input type="password" id="password" autocomplete="current-password" required />
+            </label>
+            <label class="field hidden" id="twoFactorLoginField">
+              <span>código 2FA ou recuperação</span>
+              <input
+                type="text"
+                id="loginCode"
+                autocomplete="one-time-code"
+                maxlength="20"
+              />
+            </label>
+            <button class="btn" type="submit" id="loginBtn">[ entrar ]</button>
+            <div class="upload-list" id="loginHint"></div>
+            <div class="upload-list err" id="loginError"></div>
+          </form>
+        </section>
+      </div>
+
+      <div id="dashView" class="hidden">
+        <div class="admin__title">
+          <span>sessão: <span id="whoami"></span></span>
+          <button class="btn btn--ghost" id="logoutBtn" type="button">[ sair ]</button>
+        </div>
+
+        <section class="panel">
+          <div class="panel__label">álbuns</div>
+          <form id="albumForm">
+            <div class="inline-form">
+              <label class="field">
+                <span>novo álbum</span>
+                <input type="text" id="albumName" maxlength="80" placeholder="2007_bh_tarde" required />
+              </label>
+              <button class="btn" type="submit">[ criar ]</button>
+            </div>
+            <div class="upload-list" id="albumResult"></div>
+          </form>
+          <div class="album-admin" id="albumAdminList"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel__label">subir fotos e vídeos — o original é preservado byte a byte</div>
+          <form id="uploadForm">
+            <label class="dropzone" id="dropzone">
+              <input
+                type="file"
+                id="files"
+                accept=".jpg,.jpeg,.mp4,.m4v,.mov,.qt,.avi,.mkv,.webm,.3gp,.3g2,.mts,.m2ts,.mpg,.mpeg,.ts,.wmv,.flv,.ogv,image/jpeg,video/*"
+                multiple
+              />
+              <span id="dropLabel">arraste JPG, MP4, MOV, AVI… ou clique para escolher</span>
+            </label>
+            <div class="upload-list">
+              .avi/.mov/.mkv são convertidos para mp4 (h264/aac) para tocar no navegador; o
+              original fica intacto.
+            </div>
+
+            <div class="form-grid" style="margin-top: var(--md)">
+              <label class="field">
+                <span>álbum</span>
+                <select id="albumSelect">
+                  <option value="">— sem álbum —</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>título (opcional)</span>
+                <input
+                  type="text"
+                  id="mediaTitle"
+                  maxlength="120"
+                  placeholder="O telefone tocou novamente"
+                />
+              </label>
+              <label class="field">
+                <span>rolo</span>
+                <input type="text" id="roll" placeholder="100MSDCF" value="100MSDCF" />
+              </label>
+              <label class="field">
+                <span>legenda (opcional)</span>
+                <input type="text" id="caption" placeholder="praia com flash direto" />
+              </label>
+            </div>
+
+            <button class="btn" type="submit" id="uploadBtn">[ enviar ]</button>
+
+            <div class="progress" id="progressWrap" hidden>
+              <i id="progressBar"></i>
+            </div>
+            <div class="upload-list" id="uploadResult"></div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel__label">ensaio / nota — aparece na aba ensaios_e_notas</div>
+          <form id="noteForm">
+            <label class="field">
+              <span>título</span>
+              <input type="text" id="noteTitle" maxlength="120" required />
+            </label>
+            <label class="field">
+              <span>associar a uma foto/vídeo (opcional)</span>
+              <select id="noteMedia">
+                <option value="">— nenhuma —</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>texto (opcional)</span>
+              <textarea id="noteBody"></textarea>
+            </label>
+            <button class="btn" type="submit">[ publicar ]</button>
+            <div class="upload-list" id="noteResult"></div>
+          </form>
+          <div class="album-admin" id="noteAdminList"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel__label">segurança — autenticação em dois fatores</div>
+          <div class="upload-list" id="twoFactorStatus"></div>
+          <button class="btn" id="twoFactorStart" type="button">[ ativar 2fa ]</button>
+
+          <div id="twoFactorSetup" class="hidden">
+            <img class="twofactor__qr" id="twoFactorQr" alt="QR code do autenticador" />
+            <div class="upload-list" id="twoFactorSecret"></div>
+            <label class="field">
+              <span>código de 6 dígitos</span>
+              <input
+                type="text"
+                id="twoFactorCode"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="6"
+              />
+            </label>
+            <button class="btn" id="twoFactorConfirm" type="button">
+              [ confirmar e ativar ]
+            </button>
+            <div class="upload-list" id="twoFactorSetupResult"></div>
+          </div>
+
+          <div id="twoFactorEnabledBox" class="hidden">
+            <div class="inline-form">
+              <label class="field">
+                <span>senha</span>
+                <input
+                  type="password"
+                  id="twoFactorPassword"
+                  autocomplete="current-password"
+                />
+              </label>
+              <label class="field">
+                <span>código ou recuperação</span>
+                <input
+                  type="text"
+                  id="twoFactorCurrent"
+                  autocomplete="one-time-code"
+                  maxlength="20"
+                />
+              </label>
+              <button class="btn btn--ghost" id="twoFactorDisable" type="button">
+                [ desativar ]
+              </button>
+            </div>
+            <div class="upload-list" id="twoFactorDisableResult"></div>
+          </div>
+
+          <pre class="recovery-codes hidden" id="recoveryCodes"></pre>
+        </section>
+
+        <section class="panel">
+          <div class="panel__label">gerenciar mídias — [ apagar ] remove o original do disco</div>
+          <div class="upload-list" id="mediaCount"></div>
+          <div class="recent" id="recent"></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="/admin.js" type="module"></script>
+  </body>
+</html>

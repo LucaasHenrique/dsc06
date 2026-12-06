@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dsc06 · arquivo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DotGothic16&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="dirbar">
+      <div class="dirbar__left">
+        <span class="dirbar__path">~/dsc06/100MSDCF</span>
+        <span class="dirbar__camera" id="camera">sony compacta</span>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button class="tab is-active" type="button" data-view="grade">[ grade ]</button>
+        <button class="tab" type="button" data-view="mesa">[ mesa_de_luz ]</button>
+        <button class="tab" type="button" data-view="albuns">[ albuns ]</button>
+        <button class="tab" type="button" data-view="por_data">[ por_data ]</button>
+        <button class="tab" type="button" data-view="ensaios">[ ensaios_e_notas ]</button>
+        <a class="tab tab--action" href="/admin">[ upload ]</a>
+      </nav>
+    </header>
+
+    <div class="shell">
+      <aside class="sidebar">
+        <nav class="tree" id="nav" aria-label="álbuns"></nav>
+        <div class="aside-block">
+          <div class="tree__label">ensaios</div>
+          <div id="essayLinks"></div>
+        </div>
+        <div class="summary" id="summary"></div>
+        <div class="aside-foot"><a href="/admin">[ admin ]</a></div>
+      </aside>
+
+      <main class="content" id="content" aria-live="polite"></main>
+    </div>
+
+    <dialog class="lightbox" id="lightbox">
+      <div class="lightbox__top">
+        <span class="lightbox__name" id="lbName"></span>
+        <span class="lightbox__tools">
+          <button class="lightbox__tool" id="lbDelete" type="button" hidden>[ apagar ]</button>
+          <button
+            class="lightbox__tool"
+            id="lbLoupe"
+            type="button"
+            aria-pressed="false"
+            title="lupa de inspeção (roda do mouse ajusta o zoom)"
+          >[ lupa: off ]</button>
+          <button class="lightbox__close" id="lbClose" type="button">[ fechar ]</button>
+        </span>
+      </div>
+      <div class="lightbox__body">
+        <div class="lightbox__media" id="lbMedia">
+          <img id="lbImg" alt="" />
+          <video id="lbVideo" controls playsinline preload="metadata" hidden></video>
+          <div class="loupe" id="lbLoupeBox" aria-hidden="true" hidden>
+            <img class="loupe__img" id="lbLoupeImg" alt="" />
+            <span class="loupe__cross loupe__cross--v"></span>
+            <span class="loupe__cross loupe__cross--h"></span>
+            <span class="loupe__zoom" id="lbLoupeZoom">2.5x</span>
+          </div>
+        </div>
+        <aside class="lightbox__meta" id="lbMeta"></aside>
+      </div>
+    </dialog>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

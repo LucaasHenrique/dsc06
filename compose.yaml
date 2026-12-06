@@ -1,0 +1,46 @@
+services:
+  dsc06:
+    build:
+      context: .
+    image: dsc06:latest
+    container_name: dsc06
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 15s
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      DATA_DIR: "/app/data"
+      UPLOADS_DIR: "/app/uploads"
+      # Atrás de HTTPS (nginx/caddy), descomente:
+      # NODE_ENV: "production"
+      # TRUST_PROXY: "1"
+      # COOKIE_SECURE: "1"
+      # ENABLE_HSTS: "1"
+      #
+      # Limites opcionais:
+      # MAX_UPLOAD_BYTES: "2147483648"
+      # MAX_FILES_PER_REQUEST: "20"
+      # RATE_LIMIT_API: "240"
+      # RATE_LIMIT_LOGIN: "10"
+      # RATE_LIMIT_UPLOAD: "60"
+      # RATE_LIMIT_WRITE: "60"
+      # RATE_LIMIT_MEDIA: "1200"
+      # MAX_CONCURRENT_UPLOADS: "1"
+    volumes:
+      - ./data:/app/data
+      - ./uploads:/app/uploads
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/session').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

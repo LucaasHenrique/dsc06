@@ -1,0 +1,11 @@
+node_modules
+data
+uploads
+.git
+.gitignore
+*.log
+.DS_Store
+.env
+.env.*
+dsc_archive_design_system.md
+tmp

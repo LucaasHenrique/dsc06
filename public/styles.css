@@ -714,6 +714,20 @@ a {
   color: var(--accent);
 }
 
+.media-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sm);
+  margin-top: var(--md);
+}
+
+.media-pagination__status {
+  color: var(--ink-variant);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
 /* ---------- lightbox ---------- */
 
 .lightbox {

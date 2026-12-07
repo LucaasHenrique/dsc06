@@ -1,13 +1,17 @@
 const state = {
-  photos: [],
   albums: [],
   stats: null,
-  notes: [],
+  noteLinks: [],
   view: 'grade',
   album: null,
   authenticated: false,
   currentMedia: null,
 };
+
+const MEDIA_PAGE_SIZE = 48;
+let viewController;
+let overviewController;
+let overviewReady;
 
 const content = document.getElementById('content');
 const navEl = document.getElementById('nav');
@@ -215,8 +219,10 @@ function currentAlbum() {
   return state.albums.find((album) => album.id === state.album) || null;
 }
 
-function scopeMeta(count) {
+function scopeMeta() {
   const album = currentAlbum();
+  const count = state.album ? album?.count : state.stats?.count;
+  if (count === undefined) return album?.name || '';
   const unit = count === 1 ? 'item' : 'itens';
   return `${album ? `${album.name} · ` : ''}${count} ${unit}`;
 }
@@ -234,22 +240,19 @@ function applyAlbum(albumId, { updateUrl = true } = {}) {
   renderSidebar();
 }
 
-function visiblePhotos() {
-  if (!state.album) return state.photos;
-  return state.photos.filter(
-    (item) => item.album && item.album.id === state.album
-  );
-}
-
 function renderSidebar() {
   navEl.replaceChildren(div('tree__label', 'álbuns'));
-  navEl.append(albumNavItem('todos', state.photos.length, null));
+  navEl.append(albumNavItem('todos', state.stats?.count, null));
   for (const album of state.albums) {
     navEl.append(albumNavItem(album.name, album.count, album.id));
   }
   if (!state.albums.length) {
     navEl.append(div('tree__empty', 'nenhum ainda'));
   }
+  const scopeCount = content.querySelector('[data-scope-count]');
+  if (scopeCount) scopeCount.textContent = scopeMeta();
+  const monthCount = content.querySelector('[data-month-count]');
+  if (monthCount) monthCount.textContent = dateScopeMeta(Number(monthCount.dataset.monthCount));
 }
 
 function albumNavItem(label, count, albumId) {
@@ -266,7 +269,7 @@ function albumNavItem(label, count, albumId) {
   const name = document.createTextNode(` ${label} `);
   const countEl = document.createElement('span');
   countEl.className = 'tree__count';
-  countEl.textContent = `(${pad2(count)})`;
+  if (count !== undefined) countEl.textContent = `(${pad2(count)})`;
 
   btn.append(caret, name, countEl);
   btn.addEventListener('click', () => {
@@ -279,11 +282,11 @@ function albumNavItem(label, count, albumId) {
 
 function renderEssayLinks() {
   essayLinksEl.replaceChildren();
-  if (!state.notes.length) {
+  if (!state.noteLinks.length) {
     essayLinksEl.append(div('txt-link', '—'));
     return;
   }
-  for (const note of state.notes) {
+  for (const note of state.noteLinks) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'txt-link';
@@ -354,6 +357,65 @@ function emptyState(text, linkHref, linkLabel) {
     box.append(' ', a);
   }
   return box;
+}
+
+function mediaViewHead(label) {
+  const head = viewHead(label, scopeMeta());
+  head.lastElementChild.dataset.scopeCount = '';
+  return head;
+}
+
+function emptyMedia() {
+  return emptyState(
+    state.album ? 'nada neste álbum ainda.' : 'nada no arquivo ainda.',
+    '/admin',
+    '[ subir arquivos ]'
+  );
+}
+
+function mediaPage({ album, cursor, month, signal, limit = MEDIA_PAGE_SIZE }) {
+  const query = new URLSearchParams({ limit });
+  if (album) query.set('album', album);
+  if (cursor) query.set('cursor', cursor);
+  if (month) query.set('month', month);
+  return api(`/api/media?${query}`, { signal });
+}
+
+function addMediaPager(container, { page, month, signal, appendItems }) {
+  if (page && !page.nextCursor) return;
+  const album = state.album;
+  let cursor = page?.nextCursor;
+  let count = page?.items.length || 0;
+  const controls = div('media-pagination');
+  const status = div('media-pagination__status');
+  status.setAttribute('role', 'status');
+  const button = document.createElement('button');
+  button.className = 'btn btn--ghost';
+  button.type = 'button';
+  button.textContent = page ? '[ carregar mais ]' : '[ carregar itens ]';
+  controls.append(button, status);
+  container.append(controls);
+
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    status.textContent = 'carregando…';
+    try {
+      const next = await mediaPage({ album, cursor, month, signal });
+      if (signal.aborted) return;
+      appendItems(next.items, count);
+      count += next.items.length;
+      cursor = next.nextCursor;
+      button.hidden = !cursor;
+      button.textContent = '[ carregar mais ]';
+      status.textContent = count ? '' : 'nenhum item disponível.';
+    } catch (error) {
+      if (!signal.aborted) status.textContent = `erro ao carregar itens: ${error.message}`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  return button;
 }
 
 function spanFor(index) {
@@ -434,18 +496,11 @@ function frame(photo, { featured = false, index = 0 } = {}) {
   return figure;
 }
 
-function renderMesa() {
-  const photos = visiblePhotos();
-  const album = currentAlbum();
+function renderMesa(page, signal) {
+  const photos = page.items;
+  content.append(mediaViewHead('mesa_de_luz'));
   if (!photos.length) {
-    content.append(
-      viewHead('mesa_de_luz', scopeMeta(0)),
-      emptyState(
-        album ? 'nada neste álbum ainda.' : 'nada no arquivo ainda.',
-        '/admin',
-        '[ subir arquivos ]'
-      )
-    );
+    content.append(emptyMedia());
     return;
   }
 
@@ -465,11 +520,14 @@ function renderMesa() {
   const collage = div('collage');
   rest.forEach((photo, index) => collage.append(frame(photo, { index })));
 
-  content.append(
-    viewHead('mesa_de_luz', scopeMeta(photos.length)),
-    leadGrid,
-    collage
-  );
+  content.append(leadGrid, collage);
+  addMediaPager(content, {
+    page,
+    signal,
+    appendItems(items, offset) {
+      items.forEach((photo, index) => collage.append(frame(photo, { index: offset - 1 + index })));
+    },
+  });
 }
 
 function countLabel(photoCount, videoCount) {
@@ -513,9 +571,8 @@ function albumCard({ name, meta, cover, coverType, onClick }) {
   return button;
 }
 
-function renderAlbuns() {
+function renderAlbuns(latest) {
   const stats = state.stats || {};
-  const latest = state.photos[0] || null;
 
   const albumUnit = state.albums.length === 1 ? 'álbum' : 'álbuns';
   content.append(viewHead('albuns', `${state.albums.length} ${albumUnit}`));
@@ -557,48 +614,43 @@ function renderAlbuns() {
   }
 }
 
-function renderPorData() {
-  const photos = visiblePhotos();
+function dateScopeMeta(count) {
   const album = currentAlbum();
-  if (!photos.length) {
-    content.append(
-      viewHead('por_data', '0 meses'),
-      emptyState(
-        album ? 'nada neste álbum ainda.' : 'nada no arquivo ainda.',
-        '/admin',
-        '[ subir arquivos ]'
-      )
-    );
+  const label = album ? `${album.name} · ` : '';
+  return `${label}${count} ${count === 1 ? 'mês' : 'meses'}`;
+}
+
+function renderPorData(groups, signal) {
+  const title = viewHead('por_data', dateScopeMeta(groups.length));
+  title.lastElementChild.dataset.monthCount = String(groups.length);
+  content.append(title);
+  if (!groups.length) {
+    content.append(emptyMedia());
     return;
   }
 
-  const groups = new Map();
-  for (const photo of photos) {
-    const key = (photo.takenAt || photo.uploadedAt || '').slice(0, 7) || 'sem_data';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(photo);
-  }
-
-  const label = album ? `${album.name} · ` : '';
-  const monthUnit = groups.size === 1 ? 'mês' : 'meses';
-  content.append(viewHead('por_data', `${label}${groups.size} ${monthUnit}`));
-
-  for (const [month, list] of groups) {
+  for (const [index, { month, count }] of groups.entries()) {
     const section = document.createElement('section');
     section.className = 'album';
 
     const head = div('album__head');
     const strong = document.createElement('strong');
     strong.textContent = formatMonth(month);
-    const count = document.createElement('span');
-    count.textContent = `${list.length} ${list.length === 1 ? 'item' : 'itens'}`;
-    head.append(strong, count);
+    const countLabel = document.createElement('span');
+    countLabel.textContent = `${count} ${count === 1 ? 'item' : 'itens'}`;
+    head.append(strong, countLabel);
 
     const collage = div('collage');
-    list.forEach((photo, index) => collage.append(frame(photo, { index })));
-
     section.append(head, collage);
     content.append(section);
+    const button = addMediaPager(section, {
+      month,
+      signal,
+      appendItems(items, offset) {
+        items.forEach((photo, itemIndex) => collage.append(frame(photo, { index: offset + itemIndex })));
+      },
+    });
+    if (index === 0) button.click();
   }
 }
 
@@ -686,44 +738,37 @@ function gridItem(item) {
   return button;
 }
 
-function renderGrade() {
-  const photos = visiblePhotos();
-  const album = currentAlbum();
-
-  if (!photos.length) {
-    content.append(
-      viewHead('grade', scopeMeta(0)),
-      emptyState(
-        album ? 'nada neste álbum ainda.' : 'nada no arquivo ainda.',
-        '/admin',
-        '[ subir arquivos ]'
-      )
-    );
+function renderGrade(page, signal) {
+  content.append(mediaViewHead('grade'));
+  if (!page.items.length) {
+    content.append(emptyMedia());
     return;
   }
 
-  content.append(viewHead('grade', scopeMeta(photos.length)));
-
   const grid = div('grid-view');
-  for (const item of photos) grid.append(gridItem(item));
+  function appendItems(items) {
+    for (const item of items) grid.append(gridItem(item));
+  }
+  appendItems(page.items);
   content.append(grid);
+  addMediaPager(content, { page, signal, appendItems });
 }
 
-function renderEnsaios() {
+function renderEnsaios(notes, signal) {
   content.append(
     viewHead(
       'ensaios_e_notas',
-      `${state.notes.length} ${state.notes.length === 1 ? 'nota' : 'notas'}`
+      `${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}`
     )
   );
 
-  if (!state.notes.length) {
+  if (!notes.length) {
     content.append(emptyState('nenhum ensaio ainda. escreva no', '/admin', '[ admin ]'));
     return;
   }
 
   const wrap = div('essays');
-  for (const note of state.notes) {
+  for (const note of notes) {
     const article = document.createElement('article');
     article.className = 'essay';
 
@@ -767,9 +812,16 @@ function renderEnsaios() {
         btn.append(play);
       }
 
-      btn.addEventListener('click', () => {
-        const item = state.photos.find((media) => media.id === note.media.id);
-        if (item) openLightbox(item);
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          const item = await api(`/api/media/${note.media.id}`, { signal });
+          if (!signal.aborted) openLightbox(item);
+        } catch (error) {
+          if (!signal.aborted) window.alert(error.message);
+        } finally {
+          btn.disabled = false;
+        }
       });
       article.append(btn);
     }
@@ -779,13 +831,54 @@ function renderEnsaios() {
   content.append(wrap);
 }
 
-function renderContent() {
-  content.replaceChildren();
-  if (state.view === 'albuns') renderAlbuns();
-  else if (state.view === 'grade') renderGrade();
-  else if (state.view === 'por_data') renderPorData();
-  else if (state.view === 'ensaios') renderEnsaios();
-  else renderMesa();
+async function renderContent() {
+  viewController?.abort();
+  viewController = new AbortController();
+  const { signal } = viewController;
+  const { view, album } = state;
+  const loading = emptyState('carregando…');
+  loading.setAttribute('role', 'status');
+  content.replaceChildren(loading);
+
+  try {
+    switch (view) {
+      case 'albuns': {
+        const [{ items }] = await Promise.all([mediaPage({ limit: 1, signal }), overviewReady]);
+        if (!signal.aborted) {
+          content.replaceChildren();
+          renderAlbuns(items[0]);
+        }
+        break;
+      }
+      case 'por_data': {
+        const query = album ? `?album=${album}` : '';
+        const groups = await api(`/api/date-groups${query}`, { signal });
+        if (!signal.aborted) {
+          content.replaceChildren();
+          renderPorData(groups, signal);
+        }
+        break;
+      }
+      case 'ensaios': {
+        const notes = await api('/api/notes', { signal });
+        if (!signal.aborted) {
+          content.replaceChildren();
+          renderEnsaios(notes, signal);
+        }
+        break;
+      }
+      default: {
+        const page = await mediaPage({ album, signal });
+        if (!signal.aborted) {
+          content.replaceChildren();
+          if (view === 'grade') renderGrade(page, signal);
+          else renderMesa(page, signal);
+        }
+      }
+    }
+  } catch (error) {
+    if (!signal.aborted) loading.textContent = `erro ao carregar o arquivo: ${error.message}`;
+  }
 }
 
 function metaRow(list, label, value) {
@@ -975,56 +1068,54 @@ window.addEventListener('hashchange', () => {
   }
 });
 
-async function fetchAll() {
-  const [photos, albums, stats, notes, session] = await Promise.all([
-    api('/api/media'),
-    api('/api/albums'),
-    api('/api/stats'),
-    api('/api/notes'),
-    api('/api/session'),
-  ]);
-  state.photos = photos;
-  state.albums = albums;
-  state.stats = stats;
-  state.notes = notes;
-  state.authenticated = Boolean(session.authenticated);
+function loadOverview() {
+  overviewController?.abort();
+  overviewController = new AbortController();
+  const { signal } = overviewController;
+  const albums = api('/api/albums', { signal }).then((items) => {
+    if (signal.aborted) return;
+    state.albums = items;
+    if (state.album && !currentAlbum()) {
+      applyAlbum(null);
+      renderContent();
+    } else {
+      renderSidebar();
+    }
+  });
+
+  const stats = api('/api/stats', { signal }).then((summary) => {
+    if (signal.aborted) return;
+    state.stats = summary;
+    renderSummary();
+    renderSidebar();
+  });
+  overviewReady = Promise.allSettled([albums, stats]);
+
+  api('/api/notes?summary=1', { signal }).then((links) => {
+    if (signal.aborted) return;
+    state.noteLinks = links;
+    renderEssayLinks();
+  }).catch(() => {});
 }
 
-async function refreshData() {
-  await fetchAll();
+function refreshData() {
+  loadOverview();
+  return renderContent();
+}
 
-  if (state.album && !state.albums.some((album) => album.id === state.album)) {
-    state.album = null;
-  }
-
+function init() {
+  const albumParam = Number(new URLSearchParams(location.search).get('album'));
+  if (Number.isSafeInteger(albumParam) && albumParam > 0) state.album = albumParam;
   renderSidebar();
   renderEssayLinks();
   renderSummary();
-  renderContent();
-}
+  loadOverview();
+  setView(location.hash.slice(1));
 
-async function init() {
-  try {
-    await fetchAll();
-
-    const albumParam = Number(new URLSearchParams(location.search).get('album'));
-    if (
-      Number.isInteger(albumParam) &&
-      state.albums.some((album) => album.id === albumParam)
-    ) {
-      state.album = albumParam;
-    }
-
-    renderSidebar();
-    renderEssayLinks();
-    renderSummary();
-    const initial = location.hash.replace('#', '');
-    setView(VIEWS.has(initial) ? initial : 'grade');
-  } catch (error) {
-    content.replaceChildren(
-      emptyState(`erro ao carregar o arquivo: ${error.message}`)
-    );
-  }
+  api('/api/session').then((session) => {
+    state.authenticated = Boolean(session.authenticated);
+    lbDelete.hidden = !state.currentMedia || !state.authenticated;
+  }).catch(() => {});
 }
 
 setLoupeEnabled(loupeOn);

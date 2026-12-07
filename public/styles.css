@@ -143,6 +143,16 @@ a {
 
 .sidebar {
   border-right: 1px solid var(--outline-variant);
+  min-width: 0;
+}
+
+.sidebar__inner {
+  position: sticky;
+  top: 0;
+  min-height: calc(100dvh - 58px);
+  max-height: 100dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding: var(--lg) var(--md);
   display: flex;
   flex-direction: column;
@@ -223,8 +233,15 @@ a {
   outline: none;
 }
 
+.sidebar__camera {
+  margin: auto 0 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--ink-variant);
+}
+
 .summary {
-  margin-top: auto;
   border-top: 1px solid var(--outline-variant);
   padding-top: var(--md);
   font-family: var(--font-mono);
@@ -1328,14 +1345,24 @@ textarea {
   .sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .sidebar__inner {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-start;
     gap: var(--md);
   }
 
+  .sidebar__camera {
+    display: none;
+  }
+
   .summary {
-    margin-top: 0;
     border-top: 0;
     padding-top: 0;
     border-left: 1px solid var(--outline-variant);

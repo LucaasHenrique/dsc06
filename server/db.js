@@ -110,7 +110,10 @@ if (!mediaColumns.includes('album_id')) {
   );
 }
 
-db.exec('CREATE INDEX IF NOT EXISTS idx_media_album ON media(album_id)');
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_media_album_order ON media(album_id, taken_at DESC, id DESC);
+  DROP INDEX IF EXISTS idx_media_album;
+`);
 
 if (!mediaColumns.includes('title')) {
   db.exec('ALTER TABLE media ADD COLUMN title TEXT');

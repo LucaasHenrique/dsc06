@@ -46,6 +46,7 @@ import { recordVisit, getAnalytics, clearAnalytics } from './analytics.js';
 import {
   ingestFile,
   listMedia,
+  getMedia,
   listAlbums,
   listDateGroups,
   createAlbum,
@@ -55,6 +56,7 @@ import {
   getStats,
   deleteMedia,
   listNotes,
+  listNoteLinks,
   createNote,
   updateNote,
   deleteNote,
@@ -95,6 +97,11 @@ function parseMediaId(value) {
     throw error;
   }
   return id;
+}
+
+function queryAlbumId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 export function createApp() {
@@ -302,22 +309,45 @@ export function createApp() {
   });
 
   app.get('/api/media', apiLimiter, (req, res) => {
-    const albumId = Number(req.query.album);
+    const { album, month, limit, cursor } = req.query;
+    const pageSize = limit === undefined ? null : Number(limit);
+    if (limit !== undefined && (
+      typeof limit !== 'string' || !/^\d+$/.test(limit) || pageSize < 1 || pageSize > 100
+    )) {
+      return res.status(400).json({ error: 'limite inválido (1 a 100)' });
+    }
+    if (cursor !== undefined && pageSize === null) {
+      return res.status(400).json({ error: 'informe o limite para usar o cursor' });
+    }
+    if (month !== undefined && (
+      typeof month !== 'string' || !/^(?:\d{4}-(?:0[1-9]|1[0-2])|sem_data)$/.test(month)
+    )) {
+      return res.status(400).json({ error: 'mês inválido' });
+    }
     res.json(
       listMedia({
         roll: cleanText(req.query.roll, 80),
         type: req.query.type === 'photo' || req.query.type === 'video' ? req.query.type : null,
-        albumId: Number.isInteger(albumId) && albumId > 0 ? albumId : null,
+        albumId: queryAlbumId(album),
+        month,
+        limit: pageSize,
+        cursor,
       })
     );
+  });
+
+  app.get('/api/media/:id', apiLimiter, (req, res) => {
+    const item = getMedia(parseMediaId(req.params.id));
+    if (!item) return res.status(404).json({ error: 'item não encontrado' });
+    res.json(item);
   });
 
   app.get('/api/albums', apiLimiter, (_req, res) => {
     res.json(listAlbums());
   });
 
-  app.get('/api/date-groups', apiLimiter, (_req, res) => {
-    res.json(listDateGroups());
+  app.get('/api/date-groups', apiLimiter, (req, res) => {
+    res.json(listDateGroups({ albumId: queryAlbumId(req.query.album) }));
   });
 
   app.post('/api/albums', writeLimiter, requireAuth, (req, res, next) => {
@@ -353,8 +383,8 @@ export function createApp() {
     res.json({ ok: true });
   });
 
-  app.get('/api/notes', apiLimiter, (_req, res) => {
-    res.json(listNotes());
+  app.get('/api/notes', apiLimiter, (req, res) => {
+    res.json(req.query.summary === '1' ? listNoteLinks() : listNotes());
   });
 
   app.post('/api/notes', writeLimiter, requireAuth, (req, res, next) => {

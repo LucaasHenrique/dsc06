@@ -336,7 +336,31 @@ export async function ingestFile(
   }
 }
 
-export function listMedia({ roll = null, type = null, albumId = null } = {}) {
+const MEDIA_ORDER = 'media.taken_at DESC, media.id DESC';
+const MEDIA_MONTH = "substr(COALESCE(NULLIF(media.taken_at, ''), media.uploaded_at), 1, 7)";
+
+function decodeMediaCursor(cursor) {
+  try {
+    if (typeof cursor === 'string' && /^[A-Za-z0-9_-]{1,2048}$/.test(cursor)) {
+      const position = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+      if (Array.isArray(position) && position.length === 2) {
+        const [takenAt, id] = position;
+        if ((takenAt === null || typeof takenAt === 'string') && Number.isSafeInteger(id) && id > 0) {
+          return position;
+        }
+      }
+    }
+  } catch {
+    // All malformed cursors return the same client error.
+  }
+  const error = new Error('cursor inválido');
+  error.status = 400;
+  throw error;
+}
+
+export function listMedia({
+  roll = null, type = null, albumId = null, month = null, limit = null, cursor = null,
+} = {}) {
   const clauses = [];
   const params = [];
 
@@ -352,27 +376,66 @@ export function listMedia({ roll = null, type = null, albumId = null } = {}) {
     clauses.push('media.album_id = ?');
     params.push(albumId);
   }
+  if (month) {
+    clauses.push(`${MEDIA_MONTH} = ?`);
+    params.push(month === 'sem_data' ? '' : month);
+  }
 
-  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-  const rows = db
-    .prepare(`${SELECT_MEDIA} ${where} ORDER BY media.taken_at DESC, media.id DESC`)
-    .all(...params);
-  return rows.map(publicMedia);
+  function select(extraClauses = [], extraParams = [], rowLimit = null) {
+    const filters = [...clauses, ...extraClauses];
+    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+    const bounded = rowLimit === null ? '' : 'LIMIT ?';
+    const values = [...params, ...extraParams];
+    if (rowLimit !== null) values.push(rowLimit);
+    return db.prepare(`${SELECT_MEDIA} ${where} ORDER BY ${MEDIA_ORDER} ${bounded}`).all(...values);
+  }
+
+  if (limit === null) return select().map(publicMedia);
+
+  const pageSize = limit + 1;
+  let rows;
+  if (cursor === null) {
+    rows = select([], [], pageSize);
+  } else {
+    const [takenAt, id] = decodeMediaCursor(cursor);
+    if (takenAt === null) {
+      rows = select(['media.taken_at IS NULL', 'media.id < ?'], [id], pageSize);
+    } else {
+      rows = select(['(media.taken_at, media.id) < (?, ?)'], [takenAt, id], pageSize);
+      if (rows.length < pageSize) {
+        rows.push(...select(['media.taken_at IS NULL'], [], pageSize - rows.length));
+      }
+    }
+  }
+  const hasMore = rows.length > limit;
+  if (hasMore) rows.pop();
+  const last = rows.at(-1);
+  return {
+    items: rows.map(publicMedia),
+    nextCursor: hasMore
+      ? Buffer.from(JSON.stringify([last.taken_at, last.id])).toString('base64url')
+      : null,
+  };
 }
 
-export function listDateGroups() {
+export function getMedia(id) {
+  const row = db.prepare(`${SELECT_MEDIA} WHERE media.id = ?`).get(id);
+  return row ? publicMedia(row) : null;
+}
+
+export function listDateGroups({ albumId = null } = {}) {
   return db
     .prepare(
-      `SELECT substr(taken_at, 1, 7) AS month,
+      `SELECT COALESCE(NULLIF(${MEDIA_MONTH}, ''), 'sem_data') AS month,
               COUNT(*) AS count,
               SUM(CASE WHEN type = 'photo' THEN 1 ELSE 0 END) AS photos,
               SUM(CASE WHEN type = 'video' THEN 1 ELSE 0 END) AS videos
          FROM media
-        WHERE taken_at IS NOT NULL
+        ${albumId ? 'WHERE media.album_id = @albumId' : ''}
         GROUP BY month
-        ORDER BY month DESC`
+        ORDER BY month = 'sem_data', month DESC`
     )
-    .all();
+    .all(...(albumId ? [{ albumId }] : []));
 }
 
 export function listAlbums() {
@@ -535,6 +598,10 @@ export function listNotes() {
     .prepare(`${SELECT_NOTE} ORDER BY notes.created_at DESC, notes.id DESC`)
     .all()
     .map(publicNote);
+}
+
+export function listNoteLinks() {
+  return db.prepare('SELECT slug FROM notes ORDER BY created_at DESC, id DESC').all();
 }
 
 function getNote(id) {

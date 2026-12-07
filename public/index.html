@@ -64,9 +64,12 @@
       <main class="content" id="content" aria-live="polite"></main>
     </div>
 
-    <dialog class="lightbox" id="lightbox">
+    <dialog class="lightbox" id="lightbox" aria-labelledby="lbName">
       <div class="lightbox__top">
-        <span class="lightbox__name" id="lbName"></span>
+        <div>
+          <span class="lightbox__name" id="lbName"></span>
+          <span class="lightbox__status" id="lbAsciiStatus" role="status" hidden></span>
+        </div>
         <span class="lightbox__tools">
           <button class="lightbox__tool" id="lbDelete" type="button" hidden>[ apagar ]</button>
           <button
@@ -76,12 +79,17 @@
             aria-pressed="false"
             title="lupa de inspeção (roda do mouse ajusta o zoom)"
           >[ lupa: off ]</button>
+          <button class="lightbox__tool lightbox__tool--mode" id="lbOriginal" type="button"
+            aria-controls="lbImg lbAscii" aria-pressed="false" hidden>[ ver_original ]</button>
+          <button class="lightbox__tool lightbox__tool--mode" id="lbAsciiToggle" type="button"
+            aria-controls="lbImg lbAscii" aria-pressed="false" hidden>[ ver_em_ascii ]</button>
           <button class="lightbox__close" id="lbClose" type="button">[ fechar ]</button>
         </span>
       </div>
       <div class="lightbox__body">
         <div class="lightbox__media" id="lbMedia">
           <img id="lbImg" alt="" />
+          <pre class="lightbox__ascii" id="lbAscii" role="img" hidden></pre>
           <video id="lbVideo" controls playsinline preload="metadata" hidden></video>
           <div class="loupe" id="lbLoupeBox" aria-hidden="true" hidden>
             <img class="loupe__img" id="lbLoupeImg" alt="" />
@@ -92,6 +100,7 @@
         </div>
         <aside class="lightbox__meta" id="lbMeta"></aside>
       </div>
+      <footer class="lightbox__ascii-meta" id="lbAsciiMeta" aria-label="Dados da foto" hidden></footer>
     </dialog>
 
     <script src="/app.js" type="module"></script>

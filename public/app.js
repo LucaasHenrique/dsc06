@@ -27,6 +27,11 @@ const tabsEl = document.getElementById('tabs');
 const lightbox = document.getElementById('lightbox');
 const lbName = document.getElementById('lbName');
 const lbImg = document.getElementById('lbImg');
+const lbOriginal = document.getElementById('lbOriginal');
+const lbAsciiToggle = document.getElementById('lbAsciiToggle');
+const lbAscii = document.getElementById('lbAscii');
+const lbAsciiMeta = document.getElementById('lbAsciiMeta');
+const lbAsciiStatus = document.getElementById('lbAsciiStatus');
 const lbVideo = document.getElementById('lbVideo');
 const lbMeta = document.getElementById('lbMeta');
 const lbClose = document.getElementById('lbClose');
@@ -960,23 +965,110 @@ function metadataRows(item) {
   return meta;
 }
 
+const ASCII_RAMP = ' .,:;-+=ox%O8#&@';
+let asciiRequest;
+const asciiResize = new ResizeObserver(([{ contentRect }]) => {
+  if (lbAscii.hidden || !contentRect.width || !contentRect.height) return;
+  try {
+    lbAscii.textContent = renderPhotoAsAscii(contentRect.width, contentRect.height);
+  } catch {
+    showAsciiError();
+  }
+});
+
+function renderPhotoAsAscii(width, height) {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  const style = getComputedStyle(lbAscii);
+  context.font = `${style.fontSize} ${style.fontFamily}`;
+  const charWidth = context.measureText('M').width;
+  const lineHeight = Number.parseFloat(style.lineHeight);
+  const aspect = (lbImg.naturalWidth / lbImg.naturalHeight) * (lineHeight / charWidth);
+  const maxColumns = Math.min(180, Math.floor(width / charWidth));
+  const maxRows = Math.min(160, Math.floor(height / lineHeight));
+  const columns = Math.max(1, Math.min(maxColumns, Math.floor(maxRows * aspect)));
+  const rows = Math.max(1, Math.min(maxRows, Math.round(columns / aspect)));
+  canvas.width = columns;
+  canvas.height = rows;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(lbImg, 0, 0, columns, rows);
+
+  const { data } = context.getImageData(0, 0, columns, rows);
+  const lines = [];
+  for (let row = 0; row < rows; row += 1) {
+    let line = '';
+    for (let col = 0; col < columns; col += 1) {
+      const pixel = (row * columns + col) * 4;
+      const luminance = data[pixel] * 0.2126 + data[pixel + 1] * 0.7152 + data[pixel + 2] * 0.0722;
+      line += ASCII_RAMP[Math.round((luminance / 255) * (ASCII_RAMP.length - 1))];
+    }
+    lines.push(line);
+  }
+  return lines.join('\n');
+}
+
+function renderAsciiMetadata(item) {
+  const fields = [
+    ['arquivo', item.name],
+    ['data', item.takenAt?.slice(0, 19).replace('T', ' ')],
+    ['câmera', [item.camera?.make, item.camera?.model].filter(Boolean).join(' ')],
+    ['EXIF', exifLine(item)],
+  ];
+  lbAsciiMeta.replaceChildren(...fields
+    .filter(([, value]) => value)
+    .map(([label, value]) => {
+      const field = document.createElement('span');
+      field.textContent = `${label}: ${value}`;
+      return field;
+    }));
+}
+
+function setAsciiMode(enabled) {
+  const isPhoto = state.currentMedia?.type === 'photo';
+  const ascii = isPhoto && enabled;
+  lightbox.classList.toggle('is-ascii', ascii);
+  lbImg.hidden = !isPhoto || ascii;
+  lbLoupe.hidden = !isPhoto || ascii;
+  lbOriginal.hidden = !isPhoto;
+  lbAsciiToggle.hidden = !isPhoto;
+  lbOriginal.setAttribute('aria-pressed', String(isPhoto && !ascii));
+  lbAsciiToggle.setAttribute('aria-pressed', String(ascii));
+  lbAscii.hidden = !ascii;
+  lbAsciiMeta.hidden = !ascii;
+  lbAsciiStatus.hidden = true;
+  lbMedia.classList.toggle('is-loupe', isPhoto && !ascii && loupeOn);
+  lastPointer = null;
+  hideLoupe();
+
+  if (ascii) {
+    asciiResize.observe(lbMedia);
+  } else {
+    asciiRequest = null;
+    asciiResize.disconnect();
+    lbAscii.textContent = '';
+    lbAsciiToggle.disabled = false;
+  }
+}
+
+function showAsciiError() {
+  setAsciiMode(false);
+  lbAsciiStatus.textContent = 'não foi possível converter a foto em ASCII.';
+  lbAsciiStatus.hidden = false;
+}
+
 function openLightbox(item) {
   const isVideo = item.type === 'video';
   state.currentMedia = item;
   lbDelete.hidden = !state.authenticated;
   lbName.textContent = `${displayTitle(item)} · ${formatStamp(item.takenAt)}`;
+  setAsciiMode(false);
 
   lbLoupeImg.removeAttribute('src');
   loupeSrc = '';
-  lastPointer = null;
-  hideLoupe();
 
   if (isVideo) {
-    lbImg.hidden = true;
     lbImg.removeAttribute('src');
     lbImg.alt = '';
-    lbLoupe.hidden = true;
-    lbMedia.classList.remove('is-loupe');
 
     lbVideo.poster = item.urls.display;
     if (lbVideo.getAttribute('src') !== item.urls.play) {
@@ -991,11 +1083,10 @@ function openLightbox(item) {
     lbVideo.removeAttribute('poster');
     lbVideo.load();
 
-    lbImg.hidden = false;
     lbImg.src = item.urls.display;
     lbImg.alt = item.caption || item.name;
-    lbLoupe.hidden = false;
-    lbMedia.classList.toggle('is-loupe', loupeOn);
+    lbAscii.setAttribute('aria-label', `Versão em ASCII de ${lbImg.alt}`);
+    renderAsciiMetadata(item);
 
     loupeSrc = item.urls.zoom || item.urls.display;
     lbLoupeImg.dataset.fallback = item.urls.display;
@@ -1042,8 +1133,28 @@ lightbox.addEventListener('close', () => {
   lbVideo.removeAttribute('poster');
   lbVideo.load();
   state.currentMedia = null;
-  lastPointer = null;
-  hideLoupe();
+  setAsciiMode(false);
+});
+
+lbOriginal.addEventListener('click', () => setAsciiMode(false));
+lbAsciiToggle.addEventListener('click', async () => {
+  if (lightbox.classList.contains('is-ascii')) return;
+  const request = {};
+  asciiRequest = request;
+  lbAsciiToggle.disabled = true;
+  lbAsciiStatus.hidden = true;
+
+  try {
+    await lbImg.decode();
+    if (asciiRequest === request) setAsciiMode(true);
+  } catch {
+    if (asciiRequest === request) showAsciiError();
+  } finally {
+    if (asciiRequest === request) {
+      asciiRequest = null;
+      lbAsciiToggle.disabled = false;
+    }
+  }
 });
 
 lbLoupe.addEventListener('click', () => setLoupeEnabled(!loupeOn));

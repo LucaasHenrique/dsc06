@@ -816,6 +816,13 @@ a {
   background: rgba(14, 15, 14, 0.94);
 }
 
+.lightbox.is-ascii[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(94vw, 1100px);
+  height: min(94dvh, 860px);
+}
+
 .lightbox__top {
   display: flex;
   align-items: baseline;
@@ -833,10 +840,17 @@ a {
   overflow-wrap: anywhere;
 }
 
+.lightbox__status {
+  display: block;
+  color: var(--accent);
+}
+
 .lightbox__tools {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: baseline;
-  gap: var(--md);
+  gap: var(--xs) var(--md);
 }
 
 .lightbox__close,
@@ -861,6 +875,16 @@ a {
 
 .lightbox__tool[aria-pressed='true'] {
   color: var(--accent);
+}
+
+.lightbox__tool--mode {
+  border: 1px solid var(--outline-variant);
+  padding: 0 var(--xs);
+}
+
+.lightbox__tool--mode[aria-pressed='true'],
+.lightbox__tool--mode:focus-visible {
+  border-color: var(--accent);
 }
 
 .lightbox__body {
@@ -895,6 +919,41 @@ a {
 
 .lightbox__media > video {
   background: #000;
+}
+
+.lightbox.is-ascii .lightbox__body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  max-height: none;
+  padding: var(--sm) var(--md) 0;
+}
+
+.lightbox.is-ascii .lightbox__media {
+  border: 1px solid var(--outline-variant);
+  padding: var(--sm);
+}
+
+.lightbox.is-ascii .lightbox__meta {
+  display: none;
+}
+
+.lightbox__ascii {
+  flex: none;
+  margin: 0;
+  font: 8px / 10px var(--font-mono);
+  font-variant-ligatures: none;
+  white-space: pre;
+  color: color-mix(in srgb, var(--ink) 75%, var(--accent));
+}
+
+.lightbox__ascii-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--md);
+  padding: var(--sm) var(--md);
+  font: 11px / 18px var(--font-mono);
+  color: var(--ink-variant);
+  overflow-wrap: anywhere;
 }
 
 .loupe {
@@ -1479,6 +1538,25 @@ textarea {
   .loupe {
     width: 140px;
     height: 140px;
+  }
+
+  .lightbox__top {
+    flex-wrap: wrap;
+    gap: var(--xs);
+  }
+
+  .lightbox__tools {
+    justify-content: flex-start;
+    column-gap: var(--sm);
+  }
+
+  .lightbox.is-ascii .lightbox__body {
+    padding-inline: var(--sm);
+  }
+
+  .lightbox__ascii {
+    font-size: 7px;
+    line-height: 8px;
   }
 
   .tabs {

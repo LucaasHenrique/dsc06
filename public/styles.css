@@ -943,7 +943,6 @@ a {
   font: 8px / 10px var(--font-mono);
   font-variant-ligatures: none;
   white-space: pre;
-  color: color-mix(in srgb, var(--ink) 75%, var(--accent));
 }
 
 .lightbox__ascii-meta {

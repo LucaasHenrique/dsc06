@@ -970,7 +970,7 @@ let asciiRequest;
 const asciiResize = new ResizeObserver(([{ contentRect }]) => {
   if (lbAscii.hidden || !contentRect.width || !contentRect.height) return;
   try {
-    lbAscii.textContent = renderPhotoAsAscii(contentRect.width, contentRect.height);
+    lbAscii.replaceChildren(renderPhotoAsAscii(contentRect.width, contentRect.height));
   } catch {
     showAsciiError();
   }
@@ -994,17 +994,43 @@ function renderPhotoAsAscii(width, height) {
   context.drawImage(lbImg, 0, 0, columns, rows);
 
   const { data } = context.getImageData(0, 0, columns, rows);
-  const lines = [];
+  const art = document.createDocumentFragment();
+  let run = '';
+  let color = 0;
   for (let row = 0; row < rows; row += 1) {
-    let line = '';
+    if (row > 0) run += '\n';
     for (let col = 0; col < columns; col += 1) {
       const pixel = (row * columns + col) * 4;
-      const luminance = data[pixel] * 0.2126 + data[pixel + 1] * 0.7152 + data[pixel + 2] * 0.0722;
-      line += ASCII_RAMP[Math.round((luminance / 255) * (ASCII_RAMP.length - 1))];
+      const red = data[pixel];
+      const green = data[pixel + 1];
+      const blue = data[pixel + 2];
+      const luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
+      const glyph = ASCII_RAMP[Math.round((luminance / 255) * (ASCII_RAMP.length - 1))];
+      if (glyph !== ' ') {
+        // Group adjacent glyphs of similar colors to keep the DOM small.
+        const pixelColor = ((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4);
+        if (pixelColor !== color) {
+          if (run) appendAsciiRun(art, run, color);
+          color = pixelColor;
+          run = '';
+        }
+      }
+      run += glyph;
     }
-    lines.push(line);
   }
-  return lines.join('\n');
+  if (run) appendAsciiRun(art, run, color);
+  return art;
+}
+
+function appendAsciiRun(art, text, color) {
+  // Lift dark colors slightly so their hues remain visible on the dark background.
+  const red = 45 + (color >> 8) * 14;
+  const green = 45 + ((color >> 4) & 15) * 14;
+  const blue = 45 + (color & 15) * 14;
+  const span = document.createElement('span');
+  span.style.color = `rgb(${red}, ${green}, ${blue})`;
+  span.textContent = text;
+  art.append(span);
 }
 
 function renderAsciiMetadata(item) {

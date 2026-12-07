@@ -7,18 +7,15 @@ services:
     restart: unless-stopped
     init: true
     stop_grace_period: 15s
-    ports:
-      - "3000:3000"
     environment:
       PORT: "3000"
       HOST: "0.0.0.0"
       DATA_DIR: "/app/data"
       UPLOADS_DIR: "/app/uploads"
-      # Atrás de HTTPS (nginx/caddy), descomente:
-      # NODE_ENV: "production"
-      # TRUST_PROXY: "1"
-      # COOKIE_SECURE: "1"
-      # ENABLE_HSTS: "1"
+      NODE_ENV: "production"
+      TRUST_PROXY: "2"
+      COOKIE_SECURE: "1"
+      ENABLE_HSTS: "1"
       #
       # Limites opcionais:
       # MAX_UPLOAD_BYTES: "2147483648"
@@ -32,6 +29,8 @@ services:
     volumes:
       - ./data:/app/data
       - ./uploads:/app/uploads
+    networks:
+      - proxy
     healthcheck:
       test:
         [
@@ -44,3 +43,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+networks:
+  proxy:
+     external: true

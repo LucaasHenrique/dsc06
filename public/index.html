@@ -36,17 +36,27 @@
             <div class="tree__label">ensaios</div>
             <div id="essayLinks"></div>
           </div>
-          <pre class="sidebar__camera" aria-hidden="true">
+          <div class="sidebar__archive">
+            <pre class="sidebar__camera" aria-hidden="true">
      ___
-.---(---)-------------------.
-|        o o   ____    [ ]  |
-|               .----.      |
-|             .'  __  '.    |
-|             (  ( 0)  )    |
-|             \  \__/  /    |
-|              '------'     |
-'---------------------------'</pre>
-          <div class="summary" id="summary"></div>
+.---(---)----------------.
+|       o o   ____  [ ]  |
+|            .----.      |
+|          .'  __  '.    |
+|          (  ( 0)  )    |
+|          \  \__/  /    |
+|           '.____.'     |
+'------------------------'</pre>
+            <div class="storage-meter" id="storageMeter" hidden>
+              <span class="storage-meter__bar" role="meter"
+                aria-label="Armazenamento usado pelos originais do acervo"
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="storage-meter__track"><span class="storage-meter__fill"></span></span>
+              </span>
+              <span class="storage-meter__size" aria-hidden="true"></span>
+            </div>
+            <div class="summary" id="summary"></div>
+          </div>
           <div class="aside-foot"><a href="/admin">[ admin ]</a></div>
         </div>
       </aside>

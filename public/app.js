@@ -17,6 +17,10 @@ const content = document.getElementById('content');
 const navEl = document.getElementById('nav');
 const essayLinksEl = document.getElementById('essayLinks');
 const summaryEl = document.getElementById('summary');
+const storageMeter = document.getElementById('storageMeter');
+const storageBar = storageMeter.querySelector('[role="meter"]');
+const storageFill = storageMeter.querySelector('.storage-meter__fill');
+const storageSize = storageMeter.querySelector('.storage-meter__size');
 const cameraEl = document.getElementById('camera');
 const tabsEl = document.getElementById('tabs');
 
@@ -160,6 +164,7 @@ function formatMonth(key) {
 function formatBytes(bytes) {
   if (!bytes || bytes < 0) return '0 kb';
   const mb = bytes / 1048576;
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} gb`;
   if (mb >= 1) return `${mb.toFixed(1)} mb`;
   return `${Math.max(1, Math.round(bytes / 1024))} kb`;
 }
@@ -298,6 +303,25 @@ function renderEssayLinks() {
   }
 }
 
+function renderStorageMeter(bytes, capacity) {
+  storageMeter.hidden = !Number.isFinite(capacity) || capacity <= 0;
+  if (storageMeter.hidden) return;
+
+  const percent = (bytes / capacity) * 100;
+  const fill = Math.min(percent, 100);
+  const label = percent > 0 && percent < 0.01
+    ? 'menos de 0,01%'
+    : `${percent.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+  const size = formatBytes(bytes);
+  const description = `${size} de ${formatBytes(capacity)} do volume de uploads (${label})`;
+  storageBar.setAttribute('aria-valuenow', String(fill));
+  storageBar.setAttribute('aria-valuetext', description);
+  storageMeter.title = description;
+  storageFill.hidden = bytes === 0;
+  storageFill.style.width = `${fill}%`;
+  storageSize.textContent = size;
+}
+
 function renderSummary() {
   const s = state.stats || {};
   const range =
@@ -307,6 +331,7 @@ function renderSummary() {
   const photos = s.photoCount || 0;
   const videos = s.videoCount || 0;
   const albums = s.albumCount || 0;
+  renderStorageMeter(s.bytes || 0, s.storageCapacityBytes);
 
   summaryEl.replaceChildren(
     div(

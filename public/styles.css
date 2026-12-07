@@ -1243,18 +1243,10 @@ textarea {
 }
 
 .progress {
-  height: 2px;
-  background: var(--outline-variant);
+  width: 100%;
+  height: 6px;
   margin-top: var(--md);
-  overflow: hidden;
-}
-
-.progress > i {
-  display: block;
-  height: 100%;
-  width: 0%;
-  background: var(--accent);
-  transition: width 120ms linear;
+  accent-color: var(--accent);
 }
 
 .recent {

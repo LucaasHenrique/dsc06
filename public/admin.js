@@ -36,7 +36,6 @@ const rollInput = document.getElementById('roll');
 const titleInput = document.getElementById('mediaTitle');
 const captionInput = document.getElementById('caption');
 const uploadBtn = document.getElementById('uploadBtn');
-const progressWrap = document.getElementById('progressWrap');
 const progressBar = document.getElementById('progressBar');
 const uploadResult = document.getElementById('uploadResult');
 
@@ -525,6 +524,7 @@ dropzone.addEventListener('drop', (event) => {
 
 uploadForm.addEventListener('submit', (event) => {
   event.preventDefault();
+  if (uploadBtn.disabled) return;
 
   const files = fileInput.files;
   if (!files || !files.length) {
@@ -540,27 +540,35 @@ uploadForm.addEventListener('submit', (event) => {
   form.append('album', albumSelect.value);
 
   uploadBtn.disabled = true;
-  progressWrap.hidden = false;
-  progressBar.style.width = '0%';
+  progressBar.hidden = false;
+  progressBar.value = 0;
+  progressBar.setAttribute('aria-label', 'progresso do envio');
   uploadResult.replaceChildren(line('enviando…'));
 
   const xhr = new XMLHttpRequest();
-  xhr.open('POST', '/api/media');
+  let transferred = false;
 
   xhr.upload.addEventListener('progress', (progressEvent) => {
-    if (!progressEvent.lengthComputable) return;
-    const percent = (progressEvent.loaded / progressEvent.total) * 100;
-    progressBar.style.width = `${percent.toFixed(1)}%`;
+    if (progressEvent.lengthComputable && progressEvent.total > 0) {
+      progressBar.value = (progressEvent.loaded / progressEvent.total) * 100;
+    }
   });
 
-  xhr.addEventListener('load', () => {
-    uploadBtn.disabled = false;
+  xhr.upload.addEventListener('load', () => {
+    transferred = true;
+    progressBar.removeAttribute('value');
+    progressBar.setAttribute('aria-label', 'processando arquivos');
+    uploadResult.replaceChildren(line('processando arquivos…'));
+  });
 
-    let data = {};
+  const lostResponse = 'envio concluído, mas o resultado não chegou. confira a lista de mídias antes de tentar novamente.';
+
+  xhr.addEventListener('load', () => {
+    let data;
     try {
-      data = JSON.parse(xhr.responseText || '{}');
+      data = JSON.parse(xhr.responseText);
     } catch {
-      data = {};
+      // A proxy can return an HTML error page instead of an upload result.
     }
 
     if (xhr.status === 401) {
@@ -570,24 +578,30 @@ uploadForm.addEventListener('submit', (event) => {
     }
 
     if (xhr.status < 200 || xhr.status >= 300) {
-      uploadResult.replaceChildren(line(data.error || `erro ${xhr.status}`, 'err'));
+      const message = data?.error || (transferred && xhr.status >= 500 ? lostResponse : `erro ${xhr.status}`);
+      uploadResult.replaceChildren(line(message, 'err'));
+      return;
+    }
+
+    if (!Array.isArray(data?.uploaded) || !Array.isArray(data?.duplicates) || !Array.isArray(data?.errors)) {
+      uploadResult.replaceChildren(line(lostResponse, 'err'));
       return;
     }
 
     const lines = [];
-    if (data.uploaded?.length) {
+    if (data.uploaded.length) {
       lines.push(line(`gravadas: ${data.uploaded.length}`, 'ok'));
       for (const photo of data.uploaded) {
         lines.push(line(`  ${photo.name} → ${photo.sha256.slice(0, 12)}…`));
       }
     }
-    if (data.duplicates?.length) {
+    if (data.duplicates.length) {
       lines.push(line(`duplicadas (sha256 já existe): ${data.duplicates.length}`));
       for (const photo of data.duplicates) {
         lines.push(line(`  ${photo.name}`));
       }
     }
-    if (data.errors?.length) {
+    if (data.errors.length) {
       lines.push(line(`erros: ${data.errors.length}`, 'err'));
       for (const error of data.errors) {
         lines.push(line(`  ${error.file}: ${error.error}`, 'err'));
@@ -598,20 +612,23 @@ uploadForm.addEventListener('submit', (event) => {
     fileInput.value = '';
     titleInput.value = '';
     dropLabel.textContent = DEFAULT_DROP_LABEL;
-    progressBar.style.width = '100%';
-    setTimeout(() => {
-      progressWrap.hidden = true;
-      progressBar.style.width = '0%';
-    }, 700);
     loadAlbums();
     refreshAdmin();
   });
 
-  xhr.addEventListener('error', () => {
+  function uploadInterrupted() {
+    uploadResult.replaceChildren(line(transferred ? lostResponse : 'falha de rede no envio.', 'err'));
+  }
+
+  xhr.addEventListener('error', uploadInterrupted);
+  xhr.addEventListener('timeout', uploadInterrupted);
+  xhr.addEventListener('abort', uploadInterrupted);
+  xhr.addEventListener('loadend', () => {
     uploadBtn.disabled = false;
-    uploadResult.replaceChildren(line('falha de rede no envio.', 'err'));
+    progressBar.hidden = true;
   });
 
+  xhr.open('POST', '/api/media');
   xhr.send(form);
 });
 

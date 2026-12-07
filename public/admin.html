@@ -147,10 +147,15 @@
 
             <button class="btn" type="submit" id="uploadBtn">[ enviar ]</button>
 
-            <div class="progress" id="progressWrap" hidden>
-              <i id="progressBar"></i>
-            </div>
-            <div class="upload-list" id="uploadResult"></div>
+            <progress
+              class="progress"
+              id="progressBar"
+              max="100"
+              value="0"
+              aria-label="progresso do envio"
+              hidden
+            ></progress>
+            <div class="upload-list" id="uploadResult" role="status"></div>
           </form>
         </section>
 

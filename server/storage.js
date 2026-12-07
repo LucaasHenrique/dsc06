@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { statfs } from 'node:fs/promises';
 import {
   DATA_DIR,
   UPLOADS_DIR,
@@ -23,4 +24,10 @@ export function ensureStorage() {
   ]) {
     fs.mkdirSync(dir, { recursive: true });
   }
+}
+
+export async function getUploadCapacityBytes() {
+  const filesystem = await statfs(ORIGINALS_DIR).catch(() => null);
+  const bytes = filesystem ? filesystem.blocks * filesystem.bsize : 0;
+  return Number.isFinite(bytes) && bytes > 0 ? bytes : null;
 }

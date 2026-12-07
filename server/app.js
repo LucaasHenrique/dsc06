@@ -42,6 +42,7 @@ import {
   hasPendingTwoFactor,
 } from './auth.js';
 import { upload, UploadError } from './upload.js';
+import { getUploadCapacityBytes } from './storage.js';
 import { recordVisit, getAnalytics, clearAnalytics } from './analytics.js';
 import {
   ingestFile,
@@ -370,8 +371,9 @@ export function createApp() {
     res.json(listRolls());
   });
 
-  app.get('/api/stats', apiLimiter, (_req, res) => {
-    res.json(getStats());
+  app.get('/api/stats', apiLimiter, async (_req, res) => {
+    const storageCapacityBytes = await getUploadCapacityBytes();
+    res.json({ ...getStats(), storageCapacityBytes });
   });
 
   app.get('/api/analytics', requireAuth, apiLimiter, (_req, res) => {

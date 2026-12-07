@@ -65,6 +65,19 @@ db.exec(`
     created_at TEXT NOT NULL,
     media_id INTEGER REFERENCES media(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS visits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    path TEXT NOT NULL,
+    referrer TEXT,
+    visitor_hash TEXT NOT NULL,
+    is_bot INTEGER NOT NULL DEFAULT 0,
+    device TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_visits_created_at ON visits(created_at);
+  CREATE INDEX IF NOT EXISTS idx_visits_visitor ON visits(visitor_hash);
 `);
 
 const legacyPhotos = db

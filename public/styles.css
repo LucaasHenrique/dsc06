@@ -1057,6 +1057,46 @@ textarea:focus {
   outline: none;
 }
 
+.analytics-bars {
+  margin-top: var(--md);
+  border-top: 1px solid var(--outline-variant);
+}
+
+.analytics-bar {
+  display: grid;
+  grid-template-columns: 76px 1fr 110px;
+  gap: var(--sm);
+  align-items: center;
+  padding: 3px 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-variant);
+}
+
+.analytics-bar__track {
+  height: 6px;
+  background: var(--outline-variant);
+  overflow: hidden;
+}
+
+.analytics-bar__fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.analytics-bar__value {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.analytics-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--md);
+  margin-top: var(--md);
+}
+
 .note-admin__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

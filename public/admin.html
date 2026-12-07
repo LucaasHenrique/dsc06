@@ -59,6 +59,35 @@
         </div>
 
         <section class="panel">
+          <div class="panel__label">acessos ao arquivo — visitas ao site público</div>
+          <div class="upload-list" id="analyticsSummary"></div>
+          <div class="analytics-bars" id="analyticsDaily"></div>
+          <div class="analytics-cols">
+            <div>
+              <div class="panel__label">origem</div>
+              <div class="upload-list" id="analyticsReferrers"></div>
+            </div>
+            <div>
+              <div class="panel__label">dispositivo</div>
+              <div class="upload-list" id="analyticsDevices"></div>
+            </div>
+            <div>
+              <div class="panel__label">páginas</div>
+              <div class="upload-list" id="analyticsPaths"></div>
+            </div>
+          </div>
+          <div class="inline-form" style="margin-top: var(--md)">
+            <button class="btn btn--ghost" id="analyticsRefresh" type="button">
+              [ atualizar ]
+            </button>
+            <button class="btn btn--ghost" id="analyticsReset" type="button">
+              [ limpar dados ]
+            </button>
+          </div>
+          <div class="upload-list" id="analyticsResult"></div>
+        </section>
+
+        <section class="panel">
           <div class="panel__label">álbuns</div>
           <form id="albumForm">
             <div class="inline-form">

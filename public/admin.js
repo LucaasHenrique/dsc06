@@ -56,6 +56,15 @@ const albumResult = document.getElementById('albumResult');
 const albumAdminList = document.getElementById('albumAdminList');
 const albumSelect = document.getElementById('albumSelect');
 
+const analyticsSummary = document.getElementById('analyticsSummary');
+const analyticsDaily = document.getElementById('analyticsDaily');
+const analyticsReferrers = document.getElementById('analyticsReferrers');
+const analyticsDevices = document.getElementById('analyticsDevices');
+const analyticsPaths = document.getElementById('analyticsPaths');
+const analyticsResult = document.getElementById('analyticsResult');
+const analyticsRefresh = document.getElementById('analyticsRefresh');
+const analyticsReset = document.getElementById('analyticsReset');
+
 let albums = [];
 let mediaItems = [];
 let noteItems = [];
@@ -77,6 +86,89 @@ function line(text, className) {
   el.textContent = text;
   return el;
 }
+
+function plural(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function shortDate(iso) {
+  const [, month, day] = iso.split('-');
+  return `${day}/${month}`;
+}
+
+function renderAnalytics(data) {
+  analyticsSummary.replaceChildren(
+    line(`hoje: ${plural(data.today.visitors, 'visitante', 'visitantes')} · ${plural(data.today.views, 'visita', 'visitas')}`),
+    line(`7 dias: ${plural(data.last7.visitors, 'visitante', 'visitantes')} · ${plural(data.last7.views, 'visita', 'visitas')}`),
+    line(`30 dias: ${plural(data.last30.visitors, 'visitante', 'visitantes')} · ${plural(data.last30.views, 'visita', 'visitas')}`),
+    line(`total: ${plural(data.total.visitors, 'visitante', 'visitantes')} · ${plural(data.total.views, 'visita', 'visitas')}`),
+    line(`bots ignorados: ${data.botViews}`)
+  );
+
+  const days = data.daily.slice(-14);
+  const max = Math.max(1, ...days.map((day) => day.views));
+  analyticsDaily.replaceChildren();
+  for (const day of days) {
+    const row = document.createElement('div');
+    row.className = 'analytics-bar';
+
+    const label = document.createElement('span');
+    label.textContent = shortDate(day.date);
+
+    const track = document.createElement('div');
+    track.className = 'analytics-bar__track';
+    const fill = document.createElement('i');
+    fill.className = 'analytics-bar__fill';
+    fill.style.width = `${Math.round((day.views / max) * 100)}%`;
+    track.append(fill);
+
+    const value = document.createElement('span');
+    value.className = 'analytics-bar__value';
+    value.textContent = `${day.views} · ${day.visitors} únicos`;
+
+    row.append(label, track, value);
+    analyticsDaily.append(row);
+  }
+
+  const fillList = (target, items, pick) => {
+    target.replaceChildren();
+    if (!items.length) {
+      target.append(line('—'));
+      return;
+    }
+    for (const item of items) target.append(line(pick(item)));
+  };
+
+  fillList(analyticsReferrers, data.referrers, (item) => `${item.source} · ${item.views}`);
+  fillList(analyticsDevices, data.devices, (item) => `${item.device} · ${item.views}`);
+  fillList(analyticsPaths, data.pages, (item) =>
+    `${item.path === '/' ? '/ (arquivo)' : item.path} · ${item.views}`
+  );
+}
+
+async function loadAnalytics() {
+  try {
+    const data = await api('/api/analytics');
+    renderAnalytics(data);
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    else analyticsSummary.replaceChildren(line(error.message, 'err'));
+  }
+}
+
+analyticsRefresh.addEventListener('click', loadAnalytics);
+
+analyticsReset.addEventListener('click', async () => {
+  if (!window.confirm('limpar todos os dados de acesso?')) return;
+  try {
+    await api('/api/analytics', { method: 'DELETE' });
+    analyticsResult.replaceChildren(line('dados de acesso limpos.', 'ok'));
+    await loadAnalytics();
+  } catch (error) {
+    if (error.status === 401) showLogin();
+    else analyticsResult.replaceChildren(line(error.message, 'err'));
+  }
+});
 
 async function loadAlbums() {
   try {
@@ -197,6 +289,7 @@ function showDashboard(username) {
   dashView.classList.remove('hidden');
   whoami.textContent = username || 'admin';
   loadTwoFactorStatus();
+  loadAnalytics();
 }
 
 async function checkSession() {

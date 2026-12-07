@@ -42,6 +42,7 @@ import {
   hasPendingTwoFactor,
 } from './auth.js';
 import { upload, UploadError } from './upload.js';
+import { recordVisit, getAnalytics, clearAnalytics } from './analytics.js';
 import {
   ingestFile,
   listMedia,
@@ -343,6 +344,15 @@ export function createApp() {
     res.json(getStats());
   });
 
+  app.get('/api/analytics', requireAuth, apiLimiter, (_req, res) => {
+    res.json(getAnalytics());
+  });
+
+  app.delete('/api/analytics', writeLimiter, requireAuth, (_req, res) => {
+    clearAnalytics();
+    res.json({ ok: true });
+  });
+
   app.get('/api/notes', apiLimiter, (_req, res) => {
     res.json(listNotes());
   });
@@ -447,6 +457,20 @@ export function createApp() {
   app.use('/media/zoom', express.static(ZOOM_DIR, { maxAge: '30d', immutable: true }));
   app.use('/media/play', express.static(PLAY_DIR, { maxAge: '30d', immutable: true }));
   app.use('/media/original', requireAuth, express.static(ORIGINALS_DIR, { maxAge: '1d' }));
+
+  app.use((req, _res, next) => {
+    if (
+      req.method === 'GET' &&
+      !req.path.startsWith('/api') &&
+      !req.path.startsWith('/media') &&
+      !req.path.startsWith('/admin') &&
+      !isAuthenticated(req) &&
+      (req.path === '/' || req.path.endsWith('.html'))
+    ) {
+      recordVisit(req);
+    }
+    next();
+  });
 
   app.get('/admin', (_req, res) => {
     res.sendFile(path.join(PUBLIC_DIR, 'admin.html'));

@@ -90,8 +90,8 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
 
   function leaveCommand() {
     commandInput.value = '';
+    commandInput.blur();
     if (returnFocus?.isConnected && !returnFocus.hidden) returnFocus.focus();
-    else commandInput.blur();
   }
 
   function switchBuffer(index) {
@@ -145,7 +145,7 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
     event.preventDefault();
     const command = commandInput.value.trim().replace(/^:/, '').trim();
     leaveCommand();
-    const buffer = /^(?:b|buffer)\s+(\d+)$/.exec(command);
+    const buffer = /^(?:b|buffer)\s*(\d+)$/.exec(command);
     const album = /^create\s+album(?:\s+(.+))?$/.exec(command);
     if (buffer) {
       switchBuffer(Number(buffer[1]) - 1);
@@ -171,17 +171,16 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
       }
       return;
     }
-    if (
-      !(target instanceof Element) || event.defaultPrevented || event.isComposing ||
-      event.ctrlKey || event.metaKey || event.altKey
-    ) return;
-    if (target.closest('input, textarea, select, [contenteditable], video')) return;
+    if (!(target instanceof Element) || event.defaultPrevented || event.isComposing) return;
+    if (target.closest('input, textarea, select, [contenteditable]')) return;
 
-    if (key === ':') {
+    const altGraph = event.getModifierState('AltGraph');
+    if (key === ':' && !event.metaKey && (!(event.ctrlKey || event.altKey) || altGraph)) {
       event.preventDefault();
       commandInput.focus();
       return;
     }
+    if (event.ctrlKey || event.metaKey || event.altKey || target.closest('video')) return;
     const direction = MOVE_KEYS.get(key);
     if (lightbox.open) {
       if (key === 'a' && !event.repeat && toggleAscii()) event.preventDefault();

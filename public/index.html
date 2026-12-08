@@ -11,20 +11,20 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/crt.css" />
   </head>
-  <body>
+  <body class="archive">
     <header class="dirbar">
       <div class="dirbar__left">
-        <span class="dirbar__path">~/dsc06/100MSDCF</span>
+        <span class="dirbar__path" id="archivePath">~/dsc06/100MSDCF</span>
         <span class="dirbar__camera" id="camera">sony compacta</span>
       </div>
-      <nav class="tabs" id="tabs">
-        <button class="tab is-active" type="button" data-view="grade">[ grade ]</button>
-        <button class="tab" type="button" data-view="mesa">[ mesa_de_luz ]</button>
-        <button class="tab" type="button" data-view="albuns">[ albuns ]</button>
-        <button class="tab" type="button" data-view="por_data">[ por_data ]</button>
-        <button class="tab" type="button" data-view="ensaios">[ ensaios_e_notas ]</button>
-        <a class="tab tab--action" href="/admin">[ upload ]</a>
+      <nav class="tabs" id="tabs" aria-label="buffers">
+        <button class="tab is-active" aria-current="true" type="button" data-view="grade" data-buffer="grade">1:grade</button>
+        <button class="tab" type="button" data-view="mesa" data-buffer="mesa_de_luz">2:mesa_de_luz</button>
+        <button class="tab" type="button" data-view="albuns" data-buffer="albuns">3:albuns</button>
+        <button class="tab" type="button" data-view="por_data" data-buffer="por_data">4:por_data</button>
+        <button class="tab" type="button" data-view="ensaios" data-buffer="ensaios">5:ensaios</button>
       </nav>
     </header>
 
@@ -33,9 +33,10 @@
         <div class="sidebar__inner">
           <nav class="tree" id="nav" aria-label="álbuns"></nav>
           <div class="aside-block">
-            <div class="tree__label">ensaios</div>
+            <div class="tree__label">▾ ensaios</div>
             <div id="essayLinks"></div>
           </div>
+          <div class="editor-eof sidebar__eof" aria-hidden="true"></div>
           <div class="sidebar__archive">
             <pre class="sidebar__camera" aria-hidden="true">
      ___
@@ -57,12 +58,32 @@
             </div>
             <div class="summary" id="summary"></div>
           </div>
-          <div class="aside-foot"><a href="/admin">[ admin ]</a></div>
         </div>
       </aside>
 
-      <main class="content" id="content" aria-live="polite"></main>
+      <div class="buffer">
+        <main class="content" id="content" aria-live="polite"></main>
+        <div class="editor-eof buffer__eof" aria-hidden="true"></div>
+      </div>
     </div>
+
+    <footer class="statusline" id="statusline">
+      <div class="statusline__bar">
+        <span class="statusline__mode" id="statusMode">[ NORMAL ]</span>
+        <span class="statusline__path" id="statusPath">~/dsc06/100MSDCF/grade</span>
+        <span class="statusline__end">
+          <span id="statusPosition" aria-label="posição no buffer">—</span>
+          <span class="statusline__camera" id="statusCamera" hidden></span>
+        </span>
+      </div>
+      <form class="commandline" id="commandline">
+        <label for="commandInput">:</label>
+        <input id="commandInput" aria-label="comando" placeholder="hjkl · enter · esc · :ascii"
+          autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+        <output id="commandOutput" role="status"></output>
+        <a class="commandline__admin" href="/admin">[ admin ]</a>
+      </form>
+    </footer>
 
     <dialog class="lightbox" id="lightbox" aria-labelledby="lbName">
       <div class="lightbox__top">
@@ -83,7 +104,7 @@
             aria-controls="lbImg lbAscii" aria-pressed="false" hidden>[ ver_original ]</button>
           <button class="lightbox__tool lightbox__tool--mode" id="lbAsciiToggle" type="button"
             aria-controls="lbImg lbAscii" aria-pressed="false" hidden>[ ver_em_ascii ]</button>
-          <button class="lightbox__close" id="lbClose" type="button">[ fechar ]</button>
+          <button class="lightbox__close" id="lbClose" type="button" autofocus>[ fechar ]</button>
         </span>
       </div>
       <div class="lightbox__body">

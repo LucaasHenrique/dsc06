@@ -1,3 +1,5 @@
+import { setupTerminal } from './terminal.js';
+
 const state = {
   albums: [],
   stats: null,
@@ -41,6 +43,23 @@ const lbLoupe = document.getElementById('lbLoupe');
 const lbLoupeBox = document.getElementById('lbLoupeBox');
 const lbLoupeImg = document.getElementById('lbLoupeImg');
 const lbLoupeZoom = document.getElementById('lbLoupeZoom');
+
+const photosByCard = new WeakMap();
+const terminal = setupTerminal({
+  content,
+  lightbox,
+  toggleAscii(card) {
+    if (!lightbox.open) {
+      const photo = photosByCard.get(card);
+      if (!photo) return false;
+      openLightbox(photo);
+    }
+    if (state.currentMedia?.type !== 'photo') return false;
+    if (lightbox.classList.contains('is-ascii')) lbOriginal.click();
+    else lbAsciiToggle.click();
+    return true;
+  },
+});
 
 const LOUPE_MIN_ZOOM = 1.5;
 const LOUPE_MAX_ZOOM = 6;
@@ -251,7 +270,7 @@ function applyAlbum(albumId, { updateUrl = true } = {}) {
 }
 
 function renderSidebar() {
-  navEl.replaceChildren(div('tree__label', 'álbuns'));
+  navEl.replaceChildren(div('tree__label', '▾ álbuns'));
   navEl.append(albumNavItem('todos', state.stats?.count, null));
   for (const album of state.albums) {
     navEl.append(albumNavItem(album.name, album.count, album.id));
@@ -263,6 +282,7 @@ function renderSidebar() {
   if (scopeCount) scopeCount.textContent = scopeMeta();
   const monthCount = content.querySelector('[data-month-count]');
   if (monthCount) monthCount.textContent = dateScopeMeta(Number(monthCount.dataset.monthCount));
+  syncTerminal();
 }
 
 function albumNavItem(label, count, albumId) {
@@ -274,7 +294,7 @@ function albumNavItem(label, count, albumId) {
 
   const caret = document.createElement('span');
   caret.className = 'tree__caret';
-  caret.textContent = '>';
+  caret.setAttribute('aria-hidden', 'true');
 
   const name = document.createTextNode(` ${label} `);
   const countEl = document.createElement('span');
@@ -355,10 +375,18 @@ function renderSummary() {
 
 const VIEWS = new Set(['mesa', 'grade', 'albuns', 'por_data', 'ensaios']);
 
+function syncTerminal() {
+  const buffer = tabsEl.querySelector('.tab.is-active')?.dataset.buffer;
+  terminal.update(buffer, currentAlbum()?.slug, state.stats?.cameraModel);
+}
+
 function setView(view, { updateHash = true } = {}) {
   state.view = VIEWS.has(view) ? view : 'grade';
   for (const tab of tabsEl.querySelectorAll('.tab[data-view]')) {
-    tab.classList.toggle('is-active', tab.dataset.view === state.view);
+    const active = tab.dataset.view === state.view;
+    tab.classList.toggle('is-active', active);
+    if (active) tab.setAttribute('aria-current', 'true');
+    else tab.removeAttribute('aria-current');
   }
   if (updateHash) {
     const url = new URL(location.href);
@@ -433,6 +461,7 @@ function addMediaPager(container, { page, month, signal, appendItems }) {
       const next = await mediaPage({ album, cursor, month, signal });
       if (signal.aborted) return;
       appendItems(next.items, count);
+      terminal.refresh();
       count += next.items.length;
       cursor = next.nextCursor;
       button.hidden = !cursor;
@@ -450,6 +479,24 @@ function addMediaPager(container, { page, month, signal, appendItems }) {
 
 function spanFor(index) {
   return COLLAGE_SPANS[index % COLLAGE_SPANS.length];
+}
+
+function decorateFrame(media, date) {
+  const corners = document.createElement('span');
+  corners.className = 'frame-corners';
+  corners.setAttribute('aria-hidden', 'true');
+  for (const glyph of ['┌', '┐', '└', '┘']) {
+    const corner = document.createElement('span');
+    corner.textContent = glyph;
+    corners.append(corner);
+  }
+  media.append(corners);
+  if (date) {
+    const stamp = document.createElement('span');
+    stamp.className = 'stamp';
+    stamp.textContent = formatStamp(date);
+    media.append(stamp);
+  }
 }
 
 function frame(photo, { featured = false, index = 0 } = {}) {
@@ -489,11 +536,8 @@ function frame(photo, { featured = false, index = 0 } = {}) {
     : '(max-width: 560px) 50vw, (max-width: 980px) 30vw, 24vw';
   img.alt = photo.caption || photo.name;
 
-  const stamp = document.createElement('span');
-  stamp.className = 'stamp';
-  stamp.textContent = formatStamp(photo.takenAt);
-
-  media.append(img, stamp);
+  media.append(img);
+  decorateFrame(media, photo.takenAt);
 
   if (isVideo) {
     const play = document.createElement('span');
@@ -522,6 +566,7 @@ function frame(photo, { featured = false, index = 0 } = {}) {
   );
 
   figure.append(button, caption);
+  if (!isVideo) photosByCard.set(button, photo);
   button.addEventListener('click', () => openLightbox(photo));
   return figure;
 }
@@ -591,6 +636,7 @@ function albumCard({ name, meta, cover, coverType, onClick }) {
   } else {
     coverEl.append(div('album-card__empty', '[ vazio ]'));
   }
+  decorateFrame(coverEl);
 
   button.append(
     coverEl,
@@ -729,6 +775,7 @@ function gridItem(item) {
   img.sizes = '(max-width: 560px) 55vw, 30vw';
   img.alt = displayTitle(item);
   media.append(img);
+  decorateFrame(media, item.takenAt);
 
   if (isVideo) {
     const play = document.createElement('span');
@@ -764,6 +811,7 @@ function gridItem(item) {
   }
 
   button.append(media, caption, info);
+  if (!isVideo) photosByCard.set(button, item);
   button.addEventListener('click', () => openLightbox(item));
   return button;
 }
@@ -835,6 +883,7 @@ function renderEnsaios(notes, signal) {
       img.loading = 'lazy';
       img.decoding = 'async';
       btn.append(img);
+      decorateFrame(btn);
 
       if (note.media.type === 'video') {
         const play = document.createElement('span');
@@ -869,6 +918,7 @@ async function renderContent() {
   const loading = emptyState('carregando…');
   loading.setAttribute('role', 'status');
   content.replaceChildren(loading);
+  syncTerminal();
 
   try {
     switch (view) {
@@ -908,6 +958,8 @@ async function renderContent() {
     }
   } catch (error) {
     if (!signal.aborted) loading.textContent = `erro ao carregar o arquivo: ${error.message}`;
+  } finally {
+    if (!signal.aborted) terminal.refresh();
   }
 }
 
@@ -1091,6 +1143,7 @@ function setAsciiMode(enabled) {
   const isPhoto = state.currentMedia?.type === 'photo';
   const ascii = isPhoto && enabled;
   lightbox.classList.toggle('is-ascii', ascii);
+  if (lightbox.open) terminal.setMode(ascii ? 'ASCII' : 'VISOR');
   lbImg.hidden = !isPhoto || ascii;
   lbLoupe.hidden = !isPhoto || ascii;
   lbOriginal.hidden = !isPhoto;
@@ -1157,6 +1210,7 @@ function openLightbox(item) {
   }
 
   lbMeta.replaceChildren(metadataRows(item));
+  terminal.setMode('VISOR');
   if (!lightbox.open) lightbox.showModal();
 }
 
@@ -1198,6 +1252,7 @@ lightbox.addEventListener('close', () => {
   lbVideo.load();
   state.currentMedia = null;
   setAsciiMode(false);
+  terminal.setMode('NORMAL');
 });
 
 lbOriginal.addEventListener('click', () => setAsciiMode(false));

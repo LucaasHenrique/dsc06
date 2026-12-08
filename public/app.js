@@ -529,11 +529,7 @@ function frame(photo, { featured = false, index = 0 } = {}) {
   const img = document.createElement('img');
   img.loading = featured ? 'eager' : 'lazy';
   img.decoding = 'async';
-  img.src = photo.urls.thumb;
-  img.srcset = `${photo.urls.thumb} 520w, ${photo.urls.display} 1800w`;
-  img.sizes = featured
-    ? '(max-width: 980px) 100vw, 58vw'
-    : '(max-width: 560px) 50vw, (max-width: 980px) 30vw, 24vw';
+  img.src = photo.urls.display || photo.urls.thumb;
   img.alt = photo.caption || photo.name;
 
   media.append(img);
@@ -659,7 +655,7 @@ function renderAlbuns(latest) {
     albumCard({
       name: 'geral',
       meta: countLabel(stats.photoCount || 0, stats.videoCount || 0),
-      cover: latest ? latest.urls.thumb : null,
+      cover: latest ? latest.urls.display || latest.urls.thumb : null,
       coverType: latest ? latest.type : null,
       onClick: () => {
         applyAlbum(null);
@@ -673,7 +669,7 @@ function renderAlbuns(latest) {
       albumCard({
         name: album.name,
         meta: countLabel(album.photoCount, album.videoCount),
-        cover: album.cover ? album.cover.thumb : null,
+        cover: album.cover ? album.cover.display || album.cover.thumb : null,
         coverType: album.cover ? album.cover.type : null,
         onClick: () => {
           applyAlbum(album.id);

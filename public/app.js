@@ -44,20 +44,37 @@ const lbLoupeBox = document.getElementById('lbLoupeBox');
 const lbLoupeImg = document.getElementById('lbLoupeImg');
 const lbLoupeZoom = document.getElementById('lbLoupeZoom');
 
-const photosByCard = new WeakMap();
+const mediaByCard = new WeakMap();
 const terminal = setupTerminal({
   content,
   lightbox,
+  tabs: tabsEl,
+  openMedia(card) {
+    const item = mediaByCard.get(card);
+    if (!item) return false;
+    openLightbox(item);
+    return true;
+  },
   toggleAscii(card) {
     if (!lightbox.open) {
-      const photo = photosByCard.get(card);
-      if (!photo) return false;
+      const photo = mediaByCard.get(card);
+      if (photo?.type !== 'photo') return false;
       openLightbox(photo);
     }
     if (state.currentMedia?.type !== 'photo') return false;
     if (lightbox.classList.contains('is-ascii')) lbOriginal.click();
     else lbAsciiToggle.click();
     return true;
+  },
+  async createAlbum(name) {
+    const created = await api('/api/albums', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    loadOverview();
+    if (state.view === 'albuns') await renderContent();
+    return created.name;
   },
 });
 
@@ -562,7 +579,7 @@ function frame(photo, { featured = false, index = 0 } = {}) {
   );
 
   figure.append(button, caption);
-  if (!isVideo) photosByCard.set(button, photo);
+  mediaByCard.set(button, photo);
   button.addEventListener('click', () => openLightbox(photo));
   return figure;
 }
@@ -807,7 +824,7 @@ function gridItem(item) {
   }
 
   button.append(media, caption, info);
-  if (!isVideo) photosByCard.set(button, item);
+  mediaByCard.set(button, item);
   button.addEventListener('click', () => openLightbox(item));
   return button;
 }
@@ -1171,6 +1188,7 @@ function showAsciiError() {
 
 function openLightbox(item) {
   const isVideo = item.type === 'video';
+  const keepAscii = !isVideo && (asciiRequest || lightbox.classList.contains('is-ascii'));
   state.currentMedia = item;
   lbDelete.hidden = !state.authenticated;
   lbName.textContent = `${displayTitle(item)} · ${formatStamp(item.takenAt)}`;
@@ -1208,6 +1226,7 @@ function openLightbox(item) {
   lbMeta.replaceChildren(metadataRows(item));
   terminal.setMode('VISOR');
   if (!lightbox.open) lightbox.showModal();
+  if (keepAscii) lbAsciiToggle.click();
 }
 
 lbClose.addEventListener('click', () => lightbox.close());

@@ -31,7 +31,7 @@ function nextCard(cards, current, [x, y]) {
   return nearest;
 }
 
-export function setupTerminal({ content, lightbox, toggleAscii }) {
+export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii, createAlbum }) {
   const footer = document.getElementById('statusline');
   const statusMode = document.getElementById('statusMode');
   const statusPath = document.getElementById('statusPath');
@@ -41,8 +41,11 @@ export function setupTerminal({ content, lightbox, toggleAscii }) {
   const commandInput = document.getElementById('commandInput');
   const commandOutput = document.getElementById('commandOutput');
   const rootPath = document.getElementById('archivePath').textContent;
+  const buffers = [...tabs.querySelectorAll('[data-view]')];
   let selected;
   let returnFocus;
+  let viewerReturnCard;
+  let creatingAlbum = false;
 
   function cards() {
     return [...content.querySelectorAll(CARD)];
@@ -50,7 +53,7 @@ export function setupTerminal({ content, lightbox, toggleAscii }) {
 
   function refresh() {
     const items = cards();
-    if (!items.includes(selected)) selected = undefined;
+    if (!items.includes(selected)) selected = items[0];
     statusPosition.textContent = items.length
       ? `${selected ? items.indexOf(selected) + 1 : 1}/${items.length}`
       : '—';
@@ -69,6 +72,8 @@ export function setupTerminal({ content, lightbox, toggleAscii }) {
       if (footer.parentElement === lightbox) lightbox.before(footer);
       commandInput.value = '';
       commandOutput.textContent = '';
+      if (viewerReturnCard?.isConnected) viewerReturnCard.focus();
+      viewerReturnCard = undefined;
     } else if (footer.parentElement !== lightbox) {
       lightbox.append(footer);
       commandInput.value = '';
@@ -87,6 +92,37 @@ export function setupTerminal({ content, lightbox, toggleAscii }) {
     commandInput.value = '';
     if (returnFocus?.isConnected && !returnFocus.hidden) returnFocus.focus();
     else commandInput.blur();
+  }
+
+  function switchBuffer(index) {
+    const buffer = buffers[index];
+    if (!buffer) {
+      commandOutput.textContent = `buffer inválido. use :b 1–${buffers.length}`;
+      return;
+    }
+    if (lightbox.open) lightbox.close();
+    buffer.click();
+  }
+
+  async function createAlbumFromCommand(name = '') {
+    const title = name.trim();
+    if (!title || title.length > 80) {
+      commandOutput.textContent = 'use :create album <nome> com até 80 caracteres';
+      return;
+    }
+    if (creatingAlbum) return;
+    creatingAlbum = true;
+    commandOutput.textContent = 'criando álbum…';
+    try {
+      const created = await createAlbum(title);
+      commandOutput.textContent = `álbum criado: ${created}`;
+    } catch (error) {
+      commandOutput.textContent = error.status === 401
+        ? 'entre como admin para criar álbuns'
+        : error.message;
+    } finally {
+      creatingAlbum = false;
+    }
   }
 
   for (const area of document.querySelectorAll('.editor-eof')) {
@@ -109,7 +145,17 @@ export function setupTerminal({ content, lightbox, toggleAscii }) {
     event.preventDefault();
     const command = commandInput.value.trim().replace(/^:/, '').trim();
     leaveCommand();
-    if (command === 'ascii') {
+    const buffer = /^(?:b|buffer)\s+(\d+)$/.exec(command);
+    const album = /^create\s+album(?:\s+(.+))?$/.exec(command);
+    if (buffer) {
+      switchBuffer(Number(buffer[1]) - 1);
+    } else if (['bn', 'bnext', 'bp', 'bprevious'].includes(command)) {
+      const active = buffers.findIndex((tab) => tab.classList.contains('is-active'));
+      const step = command.startsWith('bn') ? 1 : -1;
+      switchBuffer((active + step + buffers.length) % buffers.length);
+    } else if (album) {
+      createAlbumFromCommand(album[1]);
+    } else if (command === 'ascii') {
       commandOutput.textContent = toggleAscii(selected || cards()[0]) ? '' : 'selecione uma foto para usar :ascii';
     } else if (command) {
       commandOutput.textContent = `comando desconhecido: ${command}`;
@@ -136,8 +182,20 @@ export function setupTerminal({ content, lightbox, toggleAscii }) {
       commandInput.focus();
       return;
     }
+    const direction = MOVE_KEYS.get(key);
     if (lightbox.open) {
       if (key === 'a' && !event.repeat && toggleAscii()) event.preventDefault();
+      if (direction) {
+        const items = cards();
+        const index = items.indexOf(selected);
+        const adjacent = index < 0 ? null : items[index + (direction[0] || direction[1])];
+        if (adjacent && openMedia(adjacent)) {
+          selected = adjacent;
+          viewerReturnCard = adjacent;
+          refresh();
+        }
+        event.preventDefault();
+      }
       return;
     }
 
@@ -150,12 +208,12 @@ export function setupTerminal({ content, lightbox, toggleAscii }) {
       }
       return;
     }
-    const direction = MOVE_KEYS.get(key);
-    if (!direction || (key.startsWith('Arrow') && target.closest('button, a') && !target.closest(CARD))) return;
+    if (!direction) return;
     const items = cards();
     if (!items.length) return;
     event.preventDefault();
-    nextCard(items, items.includes(selected) ? selected : undefined, direction)?.focus();
+    const current = items.includes(selected) ? selected : undefined;
+    (nextCard(items, current, direction) || current)?.focus();
   });
 
   return { update, refresh, setMode };

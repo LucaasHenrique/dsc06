@@ -940,7 +940,7 @@ a {
 .lightbox__ascii {
   flex: none;
   margin: 0;
-  font: 8px / 10px var(--font-mono);
+  font: 7.5px / 8.5px var(--font-mono);
   font-variant-ligatures: none;
   white-space: pre;
 }

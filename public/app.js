@@ -984,8 +984,8 @@ function renderPhotoAsAscii(width, height) {
   const charWidth = context.measureText('M').width;
   const lineHeight = Number.parseFloat(style.lineHeight);
   const aspect = (lbImg.naturalWidth / lbImg.naturalHeight) * (lineHeight / charWidth);
-  const maxColumns = Math.min(180, Math.floor(width / charWidth));
-  const maxRows = Math.min(160, Math.floor(height / lineHeight));
+  const maxColumns = Math.min(220, Math.floor(width / charWidth));
+  const maxRows = Math.min(180, Math.floor(height / lineHeight));
   const columns = Math.max(1, Math.min(maxColumns, Math.floor(maxRows * aspect)));
   const rows = Math.max(1, Math.min(maxRows, Math.round(columns / aspect)));
   canvas.width = columns;
@@ -994,20 +994,39 @@ function renderPhotoAsAscii(width, height) {
   context.drawImage(lbImg, 0, 0, columns, rows);
 
   const { data } = context.getImageData(0, 0, columns, rows);
+  const luminance = new Uint8Array(columns * rows);
+  const histogram = new Uint32Array(256);
+  for (let index = 0; index < luminance.length; index += 1) {
+    const pixel = index * 4;
+    const light = Math.round(data[pixel] * 0.2126 + data[pixel + 1] * 0.7152 + data[pixel + 2] * 0.0722);
+    luminance[index] = light;
+    histogram[light] += 1;
+  }
+  const toneCurve = asciiToneCurve(histogram, luminance.length);
+
   const art = document.createDocumentFragment();
   let run = '';
   let color = 0;
   for (let row = 0; row < rows; row += 1) {
     if (row > 0) run += '\n';
     for (let col = 0; col < columns; col += 1) {
-      const pixel = (row * columns + col) * 4;
-      const red = data[pixel];
-      const green = data[pixel + 1];
-      const blue = data[pixel + 2];
-      const luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
-      const glyph = ASCII_RAMP[Math.round((luminance / 255) * (ASCII_RAMP.length - 1))];
+      const index = row * columns + col;
+      const light = luminance[index];
+      const neighbors = (
+        luminance[index - (col > 0 ? 1 : 0)] +
+        luminance[index + (col + 1 < columns ? 1 : 0)] +
+        luminance[index - (row > 0 ? columns : 0)] +
+        luminance[index + (row + 1 < rows ? columns : 0)]
+      ) / 4;
+      const tone = clamp(toneCurve[light] + (light - neighbors) * 0.002, 0, 1);
+      const glyph = ASCII_RAMP[Math.round(tone * (ASCII_RAMP.length - 1))];
       if (glyph !== ' ') {
-        // Group adjacent glyphs of similar colors to keep the DOM small.
+        // Let glyph density carry the shadows while keeping the colored ink readable.
+        const pixel = index * 4;
+        const ink = 112 + tone * 140;
+        const red = clamp(ink + (data[pixel] - light) * 0.9, 0, 255);
+        const green = clamp(ink + (data[pixel + 1] - light) * 0.9, 0, 255);
+        const blue = clamp(ink + (data[pixel + 2] - light) * 0.9, 0, 255);
         const pixelColor = ((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4);
         if (pixelColor !== color) {
           if (run) appendAsciiRun(art, run, color);
@@ -1022,11 +1041,30 @@ function renderPhotoAsAscii(width, height) {
   return art;
 }
 
+function asciiToneCurve(histogram, count) {
+  let seen = 0;
+  let low;
+  let high = 255;
+  for (let light = 0; light < histogram.length; light += 1) {
+    seen += histogram[light];
+    if (low === undefined && seen >= count * 0.02) low = light;
+    if (seen >= count * 0.98) {
+      high = light;
+      break;
+    }
+  }
+  // Limit the stretch so low-contrast or nearly black photographs retain their mood.
+  const black = Math.min(20, low * 0.6);
+  const range = Math.max(156, high) - black;
+  return Float32Array.from(histogram, (_, light) => (
+    Math.pow(clamp((light - black) / range, 0, 1), 0.7)
+  ));
+}
+
 function appendAsciiRun(art, text, color) {
-  // Lift dark colors slightly so their hues remain visible on the dark background.
-  const red = 45 + (color >> 8) * 14;
-  const green = 45 + ((color >> 4) & 15) * 14;
-  const blue = 45 + (color & 15) * 14;
+  const red = (color >> 8) * 17;
+  const green = ((color >> 4) & 15) * 17;
+  const blue = (color & 15) * 17;
   const span = document.createElement('span');
   span.style.color = `rgb(${red}, ${green}, ${blue})`;
   span.textContent = text;

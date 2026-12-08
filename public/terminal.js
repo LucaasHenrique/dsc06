@@ -32,15 +32,10 @@ function nextCard(cards, current, [x, y]) {
 }
 
 export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii, createAlbum }) {
-  const footer = document.getElementById('statusline');
-  const statusMode = document.getElementById('statusMode');
-  const statusPath = document.getElementById('statusPath');
-  const statusPosition = document.getElementById('statusPosition');
-  const statusCamera = document.getElementById('statusCamera');
   const commandline = document.getElementById('commandline');
   const commandInput = document.getElementById('commandInput');
   const commandOutput = document.getElementById('commandOutput');
-  const rootPath = document.getElementById('archivePath').textContent;
+  const commandButton = document.getElementById('openCommand');
   const buffers = [...tabs.querySelectorAll('[data-view]')];
   let selected;
   let returnFocus;
@@ -51,47 +46,41 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
     return [...content.querySelectorAll(CARD)];
   }
 
-  function refresh() {
-    const items = cards();
-    if (!items.includes(selected)) selected = items[0];
-    statusPosition.textContent = items.length
-      ? `${selected ? items.indexOf(selected) + 1 : 1}/${items.length}`
-      : '—';
+  function currentCard(items = cards()) {
+    return items.includes(selected) ? selected : items[0];
   }
 
-  function update(buffer, album, camera) {
-    statusPath.textContent = [rootPath, buffer, album].filter(Boolean).join('/');
-    statusCamera.textContent = camera || '';
-    statusCamera.hidden = !camera;
-    refresh();
-  }
-
-  function setMode(mode) {
-    statusMode.textContent = `[ ${mode} ]`;
-    if (mode === 'NORMAL') {
-      if (footer.parentElement === lightbox) lightbox.before(footer);
-      commandInput.value = '';
+  function openCommand() {
+    if (commandline.hidden) {
+      returnFocus = document.activeElement;
+      if (lightbox.open) lightbox.append(commandline);
       commandOutput.textContent = '';
-      if (viewerReturnCard?.isConnected) viewerReturnCard.focus();
-      viewerReturnCard = undefined;
-    } else if (footer.parentElement !== lightbox) {
-      lightbox.append(footer);
-      commandInput.value = '';
-      commandOutput.textContent = '';
+      commandline.hidden = false;
+      commandButton.setAttribute('aria-expanded', 'true');
     }
+    commandInput.focus();
+  }
+
+  function closeCommand({ restoreFocus = true } = {}) {
+    commandline.hidden = true;
+    if (commandline.parentElement === lightbox) lightbox.before(commandline);
+    commandInput.value = '';
+    commandOutput.textContent = '';
+    commandButton.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && returnFocus?.isConnected) returnFocus.focus();
+    returnFocus = undefined;
+  }
+
+  function closeViewer() {
+    if (commandline.parentElement === lightbox) closeCommand({ restoreFocus: false });
+    if (viewerReturnCard?.isConnected) viewerReturnCard.focus();
+    viewerReturnCard = undefined;
   }
 
   function select(event) {
     const card = event.target.closest(CARD);
     if (!card) return;
     selected = card;
-    refresh();
-  }
-
-  function leaveCommand() {
-    commandInput.value = '';
-    commandInput.blur();
-    if (returnFocus?.isConnected && !returnFocus.hidden) returnFocus.focus();
   }
 
   function switchBuffer(index) {
@@ -100,6 +89,7 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
       commandOutput.textContent = `buffer inválido. use :b 1–${buffers.length}`;
       return;
     }
+    closeCommand();
     if (lightbox.open) lightbox.close();
     buffer.click();
   }
@@ -137,14 +127,16 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
 
   content.addEventListener('focusin', select);
   content.addEventListener('click', select, { capture: true });
-  commandInput.addEventListener('focus', (event) => {
-    returnFocus = event.relatedTarget;
-    commandOutput.textContent = '';
+  commandButton.addEventListener('click', openCommand);
+  document.getElementById('closeCommand').addEventListener('click', () => closeCommand());
+  document.addEventListener('pointerdown', (event) => {
+    if (!commandline.hidden && !commandline.contains(event.target) && !commandButton.contains(event.target)) {
+      closeCommand({ restoreFocus: false });
+    }
   });
   commandline.addEventListener('submit', (event) => {
     event.preventDefault();
     const command = commandInput.value.trim().replace(/^:/, '').trim();
-    leaveCommand();
     const buffer = /^(?:b|buffer)\s*(\d+)$/.exec(command);
     const album = /^create\s+album(?:\s+(.+))?$/.exec(command);
     if (buffer) {
@@ -156,7 +148,8 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
     } else if (album) {
       createAlbumFromCommand(album[1]);
     } else if (command === 'ascii') {
-      commandOutput.textContent = toggleAscii(selected || cards()[0]) ? '' : 'selecione uma foto para usar :ascii';
+      if (toggleAscii(currentCard())) closeCommand();
+      else commandOutput.textContent = 'selecione uma foto para usar :ascii';
     } else if (command) {
       commandOutput.textContent = `comando desconhecido: ${command}`;
     }
@@ -164,20 +157,19 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
 
   document.addEventListener('keydown', (event) => {
     const { key, target } = event;
-    if (target === commandInput) {
-      if (key === 'Escape') {
-        event.preventDefault();
-        leaveCommand();
-      }
+    if (key === 'Escape' && !commandline.hidden) {
+      event.preventDefault();
+      closeCommand();
       return;
     }
-    if (!(target instanceof Element) || event.defaultPrevented || event.isComposing) return;
+    if (!(target instanceof Element) || commandline.contains(target) ||
+      event.defaultPrevented || event.isComposing) return;
     if (target.closest('input, textarea, select, [contenteditable]')) return;
 
     const altGraph = event.getModifierState('AltGraph');
     if (key === ':' && !event.metaKey && (!(event.ctrlKey || event.altKey) || altGraph)) {
       event.preventDefault();
-      commandInput.focus();
+      openCommand();
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || target.closest('video')) return;
@@ -186,12 +178,11 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
       if (key === 'a' && !event.repeat && toggleAscii()) event.preventDefault();
       if (direction) {
         const items = cards();
-        const index = items.indexOf(selected);
+        const index = items.indexOf(currentCard(items));
         const adjacent = index < 0 ? null : items[index + (direction[0] || direction[1])];
         if (adjacent && openMedia(adjacent)) {
           selected = adjacent;
           viewerReturnCard = adjacent;
-          refresh();
         }
         event.preventDefault();
       }
@@ -199,7 +190,7 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
     }
 
     if (key === 'Enter' && !target.closest('button, a')) {
-      const card = selected || cards()[0];
+      const card = currentCard();
       if (card) {
         event.preventDefault();
         card.focus();
@@ -211,9 +202,9 @@ export function setupTerminal({ content, lightbox, tabs, openMedia, toggleAscii,
     const items = cards();
     if (!items.length) return;
     event.preventDefault();
-    const current = items.includes(selected) ? selected : undefined;
+    const current = currentCard(items);
     (nextCard(items, current, direction) || current)?.focus();
   });
 
-  return { update, refresh, setMode };
+  return { closeViewer };
 }

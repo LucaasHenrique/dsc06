@@ -16,15 +16,18 @@
   <body class="archive">
     <header class="dirbar">
       <div class="dirbar__left">
-        <span class="dirbar__path" id="archivePath">~/dsc06/100MSDCF</span>
+        <span class="dirbar__path">~/dsc06/100MSDCF</span>
         <span class="dirbar__camera" id="camera">sony compacta</span>
       </div>
       <nav class="tabs" id="tabs" aria-label="buffers">
-        <button class="tab is-active" aria-current="true" type="button" data-view="grade" data-buffer="grade">1:grade</button>
-        <button class="tab" type="button" data-view="mesa" data-buffer="mesa_de_luz">2:mesa_de_luz</button>
-        <button class="tab" type="button" data-view="albuns" data-buffer="albuns">3:albuns</button>
-        <button class="tab" type="button" data-view="por_data" data-buffer="por_data">4:por_data</button>
-        <button class="tab" type="button" data-view="ensaios" data-buffer="ensaios">5:ensaios</button>
+        <button class="tab is-active" aria-current="true" type="button" data-view="grade">1:grade</button>
+        <button class="tab" type="button" data-view="mesa">2:mesa_de_luz</button>
+        <button class="tab" type="button" data-view="albuns">3:albuns</button>
+        <button class="tab" type="button" data-view="por_data">4:por_data</button>
+        <button class="tab" type="button" data-view="ensaios">5:ensaios</button>
+        <button class="tab" id="openCommand" type="button" aria-label="Abrir comandos"
+          aria-controls="commandline" aria-expanded="false">[:]</button>
+        <a class="tab" href="/admin">[ admin ]</a>
       </nav>
     </header>
 
@@ -67,24 +70,14 @@
       </div>
     </div>
 
-    <footer class="statusline" id="statusline">
-      <div class="statusline__bar">
-        <span class="statusline__mode" id="statusMode">[ NORMAL ]</span>
-        <span class="statusline__path" id="statusPath">~/dsc06/100MSDCF/grade</span>
-        <span class="statusline__end">
-          <span id="statusPosition" aria-label="posição no buffer">—</span>
-          <span class="statusline__camera" id="statusCamera" hidden></span>
-        </span>
-      </div>
-      <form class="commandline" id="commandline">
-        <label for="commandInput">:</label>
-        <input id="commandInput" aria-label="comando" placeholder="ex. b 3"
-          autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
-        <button class="commandline__submit" type="submit">[ executar ]</button>
-        <output id="commandOutput" role="status"></output>
-        <a class="commandline__admin" href="/admin">[ admin ]</a>
-      </form>
-    </footer>
+    <form class="commandline" id="commandline" aria-label="Linha de comando" hidden>
+      <label for="commandInput">:</label>
+      <input id="commandInput" aria-label="comando" placeholder="ex. b 3"
+        autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" />
+      <button type="submit">[ executar ]</button>
+      <button id="closeCommand" type="button" aria-label="Fechar comandos">[ × ]</button>
+      <output id="commandOutput" role="status"></output>
+    </form>
 
     <dialog class="lightbox" id="lightbox" aria-labelledby="lbName">
       <div class="lightbox__top">

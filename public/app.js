@@ -299,7 +299,6 @@ function renderSidebar() {
   if (scopeCount) scopeCount.textContent = scopeMeta();
   const monthCount = content.querySelector('[data-month-count]');
   if (monthCount) monthCount.textContent = dateScopeMeta(Number(monthCount.dataset.monthCount));
-  syncTerminal();
 }
 
 function albumNavItem(label, count, albumId) {
@@ -392,11 +391,6 @@ function renderSummary() {
 
 const VIEWS = new Set(['mesa', 'grade', 'albuns', 'por_data', 'ensaios']);
 
-function syncTerminal() {
-  const buffer = tabsEl.querySelector('.tab.is-active')?.dataset.buffer;
-  terminal.update(buffer, currentAlbum()?.slug, state.stats?.cameraModel);
-}
-
 function setView(view, { updateHash = true } = {}) {
   state.view = VIEWS.has(view) ? view : 'grade';
   for (const tab of tabsEl.querySelectorAll('.tab[data-view]')) {
@@ -478,7 +472,6 @@ function addMediaPager(container, { page, month, signal, appendItems }) {
       const next = await mediaPage({ album, cursor, month, signal });
       if (signal.aborted) return;
       appendItems(next.items, count);
-      terminal.refresh();
       count += next.items.length;
       cursor = next.nextCursor;
       button.hidden = !cursor;
@@ -931,7 +924,6 @@ async function renderContent() {
   const loading = emptyState('carregando…');
   loading.setAttribute('role', 'status');
   content.replaceChildren(loading);
-  syncTerminal();
 
   try {
     switch (view) {
@@ -971,8 +963,6 @@ async function renderContent() {
     }
   } catch (error) {
     if (!signal.aborted) loading.textContent = `erro ao carregar o arquivo: ${error.message}`;
-  } finally {
-    if (!signal.aborted) terminal.refresh();
   }
 }
 
@@ -1156,7 +1146,6 @@ function setAsciiMode(enabled) {
   const isPhoto = state.currentMedia?.type === 'photo';
   const ascii = isPhoto && enabled;
   lightbox.classList.toggle('is-ascii', ascii);
-  if (lightbox.open) terminal.setMode(ascii ? 'ASCII' : 'VISOR');
   lbImg.hidden = !isPhoto || ascii;
   lbLoupe.hidden = !isPhoto || ascii;
   lbOriginal.hidden = !isPhoto;
@@ -1224,7 +1213,6 @@ function openLightbox(item) {
   }
 
   lbMeta.replaceChildren(metadataRows(item));
-  terminal.setMode('VISOR');
   if (!lightbox.open) lightbox.showModal();
   if (keepAscii) lbAsciiToggle.click();
 }
@@ -1267,7 +1255,7 @@ lightbox.addEventListener('close', () => {
   lbVideo.load();
   state.currentMedia = null;
   setAsciiMode(false);
-  terminal.setMode('NORMAL');
+  terminal.closeViewer();
 });
 
 lbOriginal.addEventListener('click', () => setAsciiMode(false));
